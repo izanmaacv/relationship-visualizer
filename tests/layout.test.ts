@@ -130,6 +130,36 @@ function asymmetricNestedDataset(): Dataset {
   return data;
 }
 
+function changingNameDataset(): Dataset {
+  const data = groupingDataset();
+  data.characters = data.characters.slice(0, 5);
+  data.characters[1]!.states = [
+    { from: "vol1", name: { ja: "短名", en: "Short" }, status: "alive" },
+    { from: "vol2", name: { ja: "長名".repeat(200), en: "Long".repeat(200) }, status: "alive" },
+  ];
+  const group = (
+    id: string,
+    category: "nation" | "house",
+    members: string[],
+    parent?: string,
+  ): Dataset["groups"][number] => ({
+    ...structuredClone(data.groups[0]!),
+    id,
+    category,
+    members: members.map((person) => ({ id: person })),
+    belongs_to: parent ? [{ id: parent }] : [],
+    relations: [],
+  });
+  data.groups = [
+    group("parent_a", "nation", ["p0"]),
+    group("parent_b", "nation", ["p4"]),
+    group("alpha", "house", ["p1"], "parent_a"),
+    group("beta", "house", ["p2"], "parent_a"),
+    group("gamma", "house", ["p3"], "parent_a"),
+  ];
+  return data;
+}
+
 function overlapping({ nodes }: LayoutResult): string[] {
   return nodes.flatMap((a, i) =>
     nodes.slice(i + 1).flatMap((b) => (overlap(a, b) ? [`${a.key}×${b.key}`] : [])),
@@ -1196,6 +1226,16 @@ describe("3D", () => {
         }
       }
     }
+  });
+
+  it.each(["boxes", "generations"] as const)("%s keeps a frame's depth stable when a name grows", (arrangement) => {
+    const dataset = changingNameDataset();
+    const times = createTimeScale(dataset.meta).points.map((point) => point.value);
+    const results = times.map((time) => spatial({ mode: "network", time, arrangement }, dataset).layout);
+    const alpha = results[0]!.frames!.find((frame) => frame.groupId === "alpha")!;
+    const gamma = results[0]!.frames!.find((frame) => frame.groupId === "gamma")!;
+    expect(Math.abs(alpha.z! - gamma.z!)).toBeGreaterThan(0);
+    expect(new Set(results.map((result) => result.frames!.find((frame) => frame.groupId === "gamma")!.z)).size).toBe(1);
   });
 
   it.each(["boxes", "generations"] as const)("%sの非入れ子枠は全時点で交差しない", (arrangement) => {
