@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { buildDataset } from "../src/data/build.ts";
+import { personDetails } from "../src/app/personDetails.ts";
 import { createSnapshot } from "../src/time/snapshot.ts";
 import { createTimeScale } from "../src/time/timeScale.ts";
-import { buildExample, loadExample } from "./helpers.ts";
+import { buildExample, dissolvingGroupDataset, loadExample } from "./helpers.ts";
 
 const dataset = buildExample("ash-tower");
 const { points } = createTimeScale(dataset.meta);
@@ -83,6 +84,24 @@ describe("見本の正解表", () => {
     expect(across(true, (s) => league(s)?.name.ja)).toEqual([undefined, band, band, name, name]);
     expect(across(false, (s) => league(s)?.name.ja)).toEqual(Array(5).fill(name));
     expect(across(true, (s) => league(s)?.members.length)).toEqual([undefined, 0, 0, 1, 1]);
+  });
+});
+
+describe("解散したグループ", () => {
+  const data = dissolvingGroupDataset();
+  const scale = createTimeScale(data.meta);
+  const time = (id: string) => scale.points.find((point) => point.id === id)!.value;
+  const at = (id: string, spoilerGuard = true) => createSnapshot(data, { time: time(id), spoilerGuard });
+
+  it("解散状態の判明までは残り、判明後に隠れ、後の再結成で戻る", () => {
+    expect(at("vol1").groups.find((group) => group.id === "dissolving")?.members.map((m) => m.id)).toEqual(["p0", "p1"]);
+    expect(at("vol2").groups.map((group) => group.id)).toContain("dissolving");
+    expect(at("vol2", false).groups.map((group) => group.id)).not.toContain("dissolving");
+    const dissolved = at("vol3");
+    expect(dissolved.groups.map((group) => group.id)).not.toContain("dissolving");
+    expect(dissolved.groups.find((group) => group.id === "child")).toMatchObject({ parents: [], relations: [] });
+    expect(personDetails(dissolved, data.meta, "p0")?.groups.map((group) => group.id)).not.toContain("dissolving");
+    expect(at("vol4").groups.find((group) => group.id === "dissolving")?.name.ja).toBe("再結成");
   });
 });
 

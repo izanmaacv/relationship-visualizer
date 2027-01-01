@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.6.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.6.0`、対応する `FORMAT_VERSION` は `1.2` です。解散状態が判明したグループを表示しません。表示だけの変更です。
+- **English:** App `APP_VERSION` is `1.6.0`; supported `FORMAT_VERSION` is `1.2`. Groups are hidden once their dissolved state is revealed. This is a display-only change.
+
 ## 1.5.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.5.0`、対応する `FORMAT_VERSION` は `1.2` です。作品設定で相関図と勢力図の分け方を時点ごとに変更できます。
