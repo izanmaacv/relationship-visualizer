@@ -1,4 +1,4 @@
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.3.0";
 export const FORMAT_VERSION = "1.1";
 
 // Newer formats are refused because ignoring unknown fields could ignore spoiler controls.

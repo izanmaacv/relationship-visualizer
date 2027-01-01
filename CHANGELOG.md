@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.3.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.3.0`、対応する `FORMAT_VERSION` は `1.1` です。相関図の3D配置を更新しました。表示だけの変更です。
+- **English:** App `APP_VERSION` is `1.3.0`; supported `FORMAT_VERSION` is `1.1`. Updates 3D network layouts; this is a display-only change.
+
 ## 1.2.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.2.0`、対応する `FORMAT_VERSION` は `1.1` です。相関図と勢力図の分け方の表示名を、作品ごとに `category_labels` で変更できます。

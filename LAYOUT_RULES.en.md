@@ -71,10 +71,11 @@ When a faction is selected, arrangements are “Generations” (default), “Box
 
 ### 3D
 
-- **Boxes:** Keep frame and seat x/y positions as in 2D. Offset frames in depth; within a parent group, lower frames sit closer to the viewer.
+- **Boxes:** Place group frames in a relation-aware 3D lattice. Keep each leaf panel's 2D seat grid; parent frames contain children on all three axes.
 - Route edges in the same direction as 2D and bulge them toward the viewer. They are less likely to overlap people and names from the front, but perspective can cause overlap from other angles.
-- **Radial and None:** Re-arrange in depth. Alternate neighboring group directions between front and back.
-- **Generations:** Keep the same x/y positions as 2D and assign frame depth by nesting. Routed paths have no arrowheads; they stay at the start node's depth until the last segment moves to the other endpoint.
+- **Radial:** Place groups on the sphere and keep child groups within their parent's cap. Strongly related groups are closer; hostile groups are farther apart.
+- **Generations:** Keep generations vertically ordered and spouses on the same row; place each group's children on an x-z lattice. Routed paths stay at the start node's depth until the last segment moves to the other endpoint.
+- **None:** Use a 3D force layout based on relationships between people.
 - Sibling edges omitted from the normal generations view remain available in the selected-person relationship view.
 - **When a person is selected (network and faction):** Center that person and arrange directly related people around them by category. Add more rings in front and behind when needed.
 - Clear selection with “Clear selection”, the detail panel’s “×”, Esc, or a click on empty space. The original layout and view are restored.

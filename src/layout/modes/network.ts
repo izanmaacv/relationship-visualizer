@@ -4,7 +4,7 @@ import type { VisibleGroup } from "../../time/snapshot.ts";
 import { assignHomes, containerTree, wholeGroups, type GroupLike } from "../affiliation.ts";
 import { createNode, localize, NODE_RADIUS, overlap, separateBoxes, textWidth, TITLE_FONT_SIZE } from "../box.ts";
 import { boxLayout, type Pulls } from "../boxes.ts";
-import { groupDirections } from "../directions.ts";
+import { groupDirections, groupHeadings3d } from "../directions.ts";
 import { relationEdges } from "../edges.ts";
 import { generationLayout } from "../generations.ts";
 import { bendEdges } from "../route.ts";
@@ -186,8 +186,13 @@ function baseFor(dataset: Dataset, by: DirectionBy, settings: LayoutSettings, di
   const cached = cache.get(key);
   if (cached) return cached;
 
-  const directions = by === "none" ? new Map<string, Heading>() : toHeadings(groupDirections(dataset, by), dimensions);
   const axis = by === "none" ? new Set<string>() : new Set(settings.network.axis ?? mostRelated(dataset));
+  const directions =
+    by === "none"
+      ? new Map<string, Heading>()
+      : dimensions === 3
+        ? groupHeadings3d(dataset, by, pullsOf(dataset.relations, wholeGroups(dataset), by, axis, settings))
+        : toHeadings(groupDirections(dataset, by), 2);
   const positions = simulate(
     {
       ids: dataset.characters.map((c) => c.id).sort(),
