@@ -34,6 +34,7 @@ import { arcPoints, clearSpot, freeSpot } from "../layout/route.ts";
 import type { Box, LayoutEdge, LayoutNode, LayoutRegion, LayoutResult, Point } from "../layout/types.ts";
 import type { DiagramProps } from "./Diagram.tsx";
 import { hideGroups } from "./groupFilter.ts";
+import { pickRegion } from "./regionPicking.ts";
 import { labelSprite, onPerson, personSprite, type PersonLook } from "./sprites.ts";
 import { clickSlop } from "./gesture.ts";
 import {
@@ -769,6 +770,8 @@ export class SpaceScene {
       const group = groups.get(region.groupId);
       const sphere = ball(region.radius, group?.color ?? "#94a3b8", toVector(region), this.materials);
       sphere.userData.groupId = region.groupId;
+      sphere.userData.depth = region.depth;
+      sphere.userData.radius = region.radius;
       this.regionMeshes.push(sphere);
       this.surroundings.add(sphere);
       const labelAt = { ...region, y: region.y - region.radius + 12 };
@@ -863,7 +866,13 @@ export class SpaceScene {
     );
     const ray = new Raycaster();
     ray.setFromCamera(at, this.camera);
-    return ray.intersectObjects(this.regionMeshes, false)[0]?.object.userData.groupId as string | undefined;
+    return pickRegion(
+      ray.intersectObjects(this.regionMeshes, false).map(({ object }) => ({
+        groupId: object.userData.groupId as string,
+        depth: object.userData.depth as number,
+        radius: object.userData.radius as number,
+      })),
+    );
   }
 }
 
