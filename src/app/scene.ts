@@ -791,13 +791,12 @@ export class SpaceScene {
   private groupStrokes(lang: string): Stroke[] {
     const regions = new Map(this.layout!.regions.map((r) => [r.groupId, r]));
     const { selectedGroup, showDerived = true } = this.content!;
-    const edges = groupRelationNames(
-      this.layout!.groupEdges.filter((edge) => showDerived || !edge.derived),
-      selectedGroup,
-    );
+    const edges = this.layout!.groupEdges.filter((edge) => showDerived || !edge.derived);
+    const namedEdges = groupRelationNames(edges, selectedGroup);
+    const namedKeys = new Set(namedEdges.map(({ key }) => key));
     const strength = (edge: (typeof edges)[number]) =>
       edge.derived?.count ?? groupEdgeStyle(edge).width;
-    const maxStrength = edges.reduce((maximum, edge) => Math.max(maximum, strength(edge)), 0);
+    const maxStrength = namedEdges.reduce((maximum, edge) => Math.max(maximum, strength(edge)), 0);
     return edges.flatMap((edge) => {
       const [a, b] = [regions.get(edge.source), regions.get(edge.target)];
       if (!a || !b) return [];
@@ -807,21 +806,23 @@ export class SpaceScene {
       if (distance <= Math.max(a.radius, b.radius)) return [];
       const style = groupEdgeStyle(edge);
       const path = groupEdgePath(a, b, edge.curve ?? 0);
-      const text = localize(style.label, lang);
-      const label = labelSprite(text, style.color, 16);
-      const box = { halfWidth: textWidth(text, 16) / 2, top: 8, bottom: 8 };
-      label.position.copy(path.middle);
-      this.lines.add(label);
-      this.relationNames.push({
-        id: edge.key,
-        priority: edge.derived
-          ? maxStrength + edge.derived.count
-          : 2 * maxStrength + style.width,
-        label,
-        start: path.start,
-        end: path.end,
-        box,
-      });
+      if (namedKeys.has(edge.key)) {
+        const text = localize(style.label, lang);
+        const label = labelSprite(text, style.color, 16);
+        const box = { halfWidth: textWidth(text, 16) / 2, top: 8, bottom: 8 };
+        label.position.copy(path.middle);
+        this.lines.add(label);
+        this.relationNames.push({
+          id: edge.key,
+          priority: edge.derived
+            ? maxStrength + edge.derived.count
+            : 2 * maxStrength + style.width,
+          label,
+          start: path.start,
+          end: path.end,
+          box,
+        });
+      }
       const highlighted = edge.source === selectedGroup || edge.target === selectedGroup;
       return [
         {
