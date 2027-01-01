@@ -280,10 +280,17 @@ interface SpatialGrid {
 export function spatialCellsFor(block: Block, order: Map<string, Seat>, planar = false): Map<Block, Cell> {
   const cells = new Map<Block, Cell>();
   const missing: Block[] = [];
+  const occupied = new Set<string>();
   let maxLayer = -1;
-  for (const child of block.children) {
+  for (const child of [...block.children].sort((a, b) => a.id.localeCompare(b.id))) {
     const cell = order.get(child.id)?.cell;
     if (cell) {
+      const key = `${cell.col},${cell.row},${cell.layer}`;
+      if (occupied.has(key)) {
+        missing.push(child);
+        continue;
+      }
+      occupied.add(key);
       cells.set(child, cell);
       maxLayer = Math.max(maxLayer, cell.layer);
     } else {
