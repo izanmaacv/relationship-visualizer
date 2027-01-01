@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.2.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.2.0`、対応する `FORMAT_VERSION` は `1.1` です。相関図と勢力図の分け方の表示名を、作品ごとに `category_labels` で変更できます。
+- **English:** App `APP_VERSION` is `1.2.0`; supported `FORMAT_VERSION` is `1.1`. Works can customize their grouping labels in the network and faction views with `category_labels`.
+
 ## 1.1.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.1.0`、対応する `FORMAT_VERSION` は引き続き `1.0` です。データセットの履歴、ローカル保存、既定データの指定に対応し、`succeeds` の表示名を「継承」にしました。

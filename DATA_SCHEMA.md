@@ -1,6 +1,6 @@
 日本語 | [English](DATA_SCHEMA.en.md)
 
-# データ仕様（データ形式 1.0）
+# データ仕様（データ形式 1.1）
 
 作品リポジトリに置くJSONの書き方です。実例は `examples/ash-tower/` にあります。
 
@@ -57,7 +57,7 @@ dataset-xxx/
 
 | 項目 | 必須 | 内容 |
 |---|---|---|
-| `schema_version` | 必須 | データ形式の版（現行は `1.0`、`0.1` は旧形式） |
+| `schema_version` | 必須 | データ形式の版（現行は `1.1`、`0.1` は旧形式） |
 | `id` / `title` | 必須 | 作品IDと作品名 |
 | `default_lang` / `supported_langs` | 必須 | 既定の言語と対応言語 |
 | `timeline_mode` | 必須 | `discrete`（巻・章）または `continuous`（年・日付） |
@@ -66,6 +66,13 @@ dataset-xxx/
 | `ranks` | 任意 | 身分の一覧。`order` が大きいほど上位 |
 | `custom_relation_types` | 任意 | 作品独自の関係。IDは `x_` で始める |
 | `layout` | 任意 | 配置ルールの調整。変えたい値だけを書く |
+| `category_labels` | 任意 | 分け方の表示名（形式 `1.1` 以降）。`nation` / `house` / `faction` / `organization` のうち、変えたい分類の名詞を書く |
+
+```json
+{
+  "category_labels": { "house": { "ja": "寮", "en": "House" } }
+}
+```
 
 | 項目 | 内容 |
 |---|---|
@@ -241,3 +248,7 @@ dataset-xxx/
 | 古いデータ | 同じ大番号の古い小番号は開けます。`0.1` は `1.0` として扱います。 |
 | 新しすぎるデータ | 開けず、新しいアプリを案内します。未知の項目を無視するとネタバレ制御を見落とす恐れがあるためです。 |
 | データに書く番号 | データが使う全項目を含む、最も低い形式番号にします。 |
+
+| 形式 | 追加項目 |
+|---|---|
+| `1.1` | `category_labels` |

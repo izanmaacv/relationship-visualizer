@@ -1,6 +1,6 @@
 [日本語](DATA_SCHEMA.md) | English
 
-# Data schema (format 1.0)
+# Data schema (format 1.1)
 
 How to write JSON in a work's repository. See `examples/ash-tower/` for a complete example.
 
@@ -57,7 +57,7 @@ Let `t` be the selected time.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | Yes | Data format version (current: `1.0`; `0.1` is legacy) |
+| `schema_version` | Yes | Data format version (current: `1.1`; `0.1` is legacy) |
 | `id` / `title` | Yes | Work ID and title |
 | `default_lang` / `supported_langs` | Yes | Default and supported languages |
 | `timeline_mode` | Yes | `discrete` (volumes/chapters) or `continuous` (years/dates) |
@@ -66,6 +66,13 @@ Let `t` be the selected time.
 | `ranks` | Optional | Rank list; higher `order` means higher rank |
 | `custom_relation_types` | Optional | Custom relation types; IDs start with `x_` |
 | `layout` | Optional | Layout overrides; write only values to change |
+| `category_labels` | Optional | Grouping labels (format `1.1` or later). Provide localized nouns for any of `nation`, `house`, `faction`, or `organization` |
+
+```json
+{
+  "category_labels": { "house": { "ja": "寮", "en": "House" } }
+}
+```
 
 | Field | Meaning |
 |---|---|
@@ -241,3 +248,7 @@ This file combines data that passed validation. Omitted `reveal_at` values are f
 | Older data | Earlier minors of the same major always open. Legacy `0.1` is treated as `1.0`. |
 | Newer data | Refuse it and ask for a newer app. Ignoring unknown fields could ignore spoiler controls. |
 | Version to declare | Use the lowest format version that includes every field/value the data uses. |
+
+| Format | Added field |
+|---|---|
+| `1.1` | `category_labels` |

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDataset } from "../src/data/build.ts";
 import { openDataset } from "../src/data/openDataset.ts";
 import type { SourceDataset } from "../src/data/validate.ts";
-import { characterSchema } from "../src/schema/schema.ts";
+import { characterSchema, metaSchema } from "../src/schema/schema.ts";
 import { loadExample, messages } from "./helpers.ts";
 
 function broken(change: (source: SourceDataset) => void): SourceDataset {
@@ -17,6 +17,29 @@ it("見本にエラーも警告もない", () => {
   const source = loadExample("ash-tower");
   expect(messages(source, "error")).toEqual([]);
   expect(messages(source, "warning")).toEqual([]);
+});
+
+describe("category_labels", () => {
+  const category_labels = { house: { ja: "寮", en: "House" } };
+
+  it("既知の分類名を読み、未知の分類を拒む", () => {
+    const meta = { ...loadExample("ash-tower").meta, schema_version: "1.1" };
+    expect(metaSchema.parse({ ...meta, category_labels }).category_labels).toEqual(category_labels);
+    expect(metaSchema.safeParse({ ...meta, category_labels: { other: { ja: "その他" } } }).success).toBe(false);
+  });
+
+  it.each(["0.1", "1.0"])("形式 %s では拒む", (schema_version) => {
+    const source = broken((s) => Object.assign(s.meta, { schema_version, category_labels }));
+    expect(messages(source, "error")).toEqual([
+      'category_labels は形式 1.1 以降で使えます。schema_version を "1.1" にしてください',
+    ]);
+  });
+
+  it("形式 1.1 では読み込める", () => {
+    const source = broken((s) => Object.assign(s.meta, { schema_version: "1.1", category_labels }));
+    expect(messages(source, "error")).toEqual([]);
+    expect(openDataset(JSON.stringify(buildDataset(source))).meta.category_labels).toEqual(category_labels);
+  });
 });
 
 describe("エラー", () => {

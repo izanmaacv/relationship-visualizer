@@ -13,11 +13,12 @@ describe("データ形式の番号", () => {
   it.each([
     ["0.1", { ok: true, legacy: true }],
     ["1.0", { ok: true, legacy: false }],
+    ["1.1", { ok: true, legacy: false }],
   ] as const)("対応している形式を受け入れる: %s", (version, expected) => {
     expect(checkFormatVersion(version)).toEqual(expected);
   });
 
-  it.each(["1.1", "2.0"])("新しい形式を断る: %s", (version) => {
+  it.each(["1.2", "2.0"])("新しい形式を断る: %s", (version) => {
     const result = checkFormatVersion(version);
     expect(result).toEqual({
       ok: false,

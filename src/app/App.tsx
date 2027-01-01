@@ -7,11 +7,12 @@ import { localize } from "../layout/box.ts";
 import { layoutModes } from "../layout/engine.ts";
 import { layoutSettings } from "../layout/settings.ts";
 import { relationTypesFor } from "../schema/relationTypes.ts";
-import type { Arrangement, Dataset, DirectionBy, GroupBy } from "../schema/schema.ts";
+import { groupBy as groupBySchema, type Arrangement, type Dataset, type DirectionBy, type GroupBy } from "../schema/schema.ts";
 import { createTimeScale } from "../time/timeScale.ts";
 import { DatasetMenu } from "./DatasetMenu.tsx";
 import { Diagram } from "./Diagram.tsx";
 import { allGroups, NO_GROUP, shownPeople, toggleGroup } from "./groupFilter.ts";
+import { groupingLabels } from "./groupingLabels.ts";
 import { personDetails } from "./personDetails.ts";
 import { PersonPanel } from "./PersonPanel.tsx";
 import { dashFor, parentKinds } from "./style.ts";
@@ -73,13 +74,6 @@ function fromAddress(): { work?: Work; failure?: Failure } {
 }
 
 const titleOf = ({ meta }: Dataset) => localize(meta.title, meta.default_lang);
-
-const groupings: { id: GroupBy; label: string }[] = [
-  { id: "nation", label: "国家別" },
-  { id: "house", label: "家門別" },
-  { id: "faction", label: "派閥別" },
-  { id: "organization", label: "組織別" },
-];
 
 export function App() {
   const [address] = useState(fromAddress);
@@ -320,6 +314,7 @@ interface ViewerProps {
 
 function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const { meta } = dataset;
+  const groupings = groupingLabels(meta);
   const { points } = useMemo(() => createTimeScale(meta), [meta]);
   const types = useMemo(() => relationTypesFor(meta), [meta]);
   const defaults = useMemo(() => layoutSettings(meta), [meta]);
@@ -542,7 +537,7 @@ interface GroupTagsProps {
 }
 
 function GroupTags({ snapshot, lang, off, onToggle, onAll }: GroupTagsProps) {
-  const order = (category: string) => groupings.findIndex((g) => g.id === category);
+  const order = (category: string) => groupBySchema.options.findIndex((id) => id === category);
   const groups = [...snapshot.groups].sort((a, b) => order(a.category) - order(b.category));
   const members = new Set(groups.flatMap((g) => g.members.map((m) => m.id)));
   const tags = [

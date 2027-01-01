@@ -145,7 +145,7 @@
 
 **目的:** 誰がどの陣営にいるかを見る。2D・3D対応。
 
-1. 国家別・家門別・派閥別・組織別から分け方を選びます。
+1. 国家別・家門別・派閥別・組織別から分け方を選びます。表示名は `category_labels` で変更できます。
 2. 1人を1つの陣営だけに置きます。優先順は、直接の所属、`primary`、上位グループ経由の所属です。
 3. 同じ陣営の人を集め、2Dでは領域、3Dでは半透明の球で囲みます。陣営同士の関係名は、線の上で人物や名前と重ならない所に書きます。
 4. 下位グループは、上位グループの囲みの中にまとめます。
@@ -168,7 +168,7 @@
 | `network.arrangement` | `generations` | 陣営の並べ方。`generations`（世代順）、`boxes`（四角い枠）、`radial`（円形） |
 | `network.lineage` | `["child_of"]` | 世代順で上段から下段へ並べる有向関係のID一覧 |
 | `network.axis` | 関係の最も多い1人 | 中央に置く人物IDの一覧 |
-| `network.direction_by` | `nation` | 陣営の分け方。`nation` / `house` / `faction` / `organization` / `none` |
+| `network.direction_by` | `nation` | 陣営の分け方。`nation` / `house` / `faction` / `organization` / `none`。分類の表示名は `category_labels` で変更できます |
 | `network.direction_pull` | 8 | 円形で、所属グループの方向へ寄せる強さ（0〜10） |
 | `tree.generations` | 2 | 最初に前後へ表示する世代数。1以上の整数、または `"all"`（全世代） |
 | `tree.primary_parent` | `adoptive` | 養子を置く親。`adoptive` または `biological` |
