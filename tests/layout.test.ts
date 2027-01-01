@@ -12,7 +12,7 @@ import type { LayoutResult, Point } from "../src/layout/types.ts";
 import { relationTypesFor } from "../src/schema/relationTypes.ts";
 import type { Dataset } from "../src/schema/schema.ts";
 import { createTimeScale } from "../src/time/timeScale.ts";
-import { buildExample } from "./helpers.ts";
+import { buildExample, dissolvingGroupDataset } from "./helpers.ts";
 import { linesThroughPeople, overlappingLines } from "./treeLines.ts";
 
 const crowns = buildExample("twin-crowns");
@@ -1125,6 +1125,49 @@ describe("勢力図", () => {
     );
     expect(topDepths.size).toBeGreaterThan(1);
     expect(second.regions).toEqual(first.regions);
+  });
+});
+
+describe("解散グループの配置", () => {
+  const dataset = dissolvingGroupDataset();
+  const scale = createTimeScale(dataset.meta);
+  const time = (id: string) => scale.points.find((point) => point.id === id)!.value;
+
+  it.each(["boxes", "generations"] as const)("%s の枠は解散後に消える（2D・3D）", (arrangement) => {
+    for (const dimensions of [2, 3] as const) {
+      const request = { mode: "network", arrangement, directionBy: "nation", dimensions, spoilerGuard: true, lang: "ja" } as const;
+      const active = computeLayout(dataset, { ...request, time: time("vol1") });
+      expect(active.layout.frames?.some((frame) => frame.groupId === "dissolving")).toBe(true);
+
+      const pending = computeLayout(dataset, { ...request, time: time("vol2") });
+      expect(pending.snapshot.groups.some((group) => group.id === "dissolving")).toBe(true);
+
+      const dissolved = computeLayout(dataset, { ...request, time: time("vol3") });
+      expect(dissolved.snapshot.groups.some((group) => group.id === "dissolving")).toBe(false);
+      expect(dissolved.layout.frames?.some((frame) => frame.groupId === "dissolving")).toBe(false);
+
+      const reactivated = computeLayout(dataset, { ...request, time: time("vol4") });
+      expect(reactivated.layout.frames?.some((frame) => frame.groupId === "dissolving")).toBe(true);
+    }
+  });
+
+  it.each([2, 3] as const)("勢力図の領域と所属も状態に合わせて変わる（%sD）", (dimensions) => {
+    const request = { mode: "faction", groupBy: "nation", dimensions, spoilerGuard: true, lang: "ja" } as const;
+    const active = computeLayout(dataset, { ...request, time: time("vol1") });
+    expect(active.layout.regions.some((region) => region.groupId === "dissolving")).toBe(true);
+    const hasDissolvingEdge = (edges: typeof active.layout.groupEdges) =>
+      edges.some((edge) => [edge.source, edge.target].sort().join("|") === "child|dissolving");
+    expect(hasDissolvingEdge(active.layout.groupEdges)).toBe(true);
+
+    const dissolved = computeLayout(dataset, { ...request, time: time("vol3") });
+    expect(dissolved.layout.regions.some((region) => region.groupId === "dissolving")).toBe(false);
+    expect(hasDissolvingEdge(dissolved.layout.groupEdges)).toBe(false);
+    expect(assignHomes(dissolved.snapshot.groups, "nation", containerTree(dissolved.snapshot.groups, "nation")).has("p0")).toBe(
+      false,
+    );
+
+    const reactivated = computeLayout(dataset, { ...request, time: time("vol4") });
+    expect(reactivated.layout.regions.some((region) => region.groupId === "dissolving")).toBe(true);
   });
 });
 

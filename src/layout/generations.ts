@@ -422,7 +422,8 @@ function groupsWithFormerMembers(
 ): Snapshot["groups"] {
   const groups = snapshot.groups.map((group) => ({ ...group, members: [...group.members] }));
   const current = assignHomes(groups, by, containerTree(groups, by));
-  const whole = wholeGroups(dataset);
+  const visible = new Map(groups.map((group) => [group.id, group]));
+  const whole = wholeGroups(dataset).filter((group) => visible.has(group.id));
   const containers = containerTree(whole, by);
   const scale = createTimeScale(dataset.meta);
   const lastMemberships = new Map<string, { end: number; groups: Set<string> }>();
@@ -454,7 +455,6 @@ function groupsWithFormerMembers(
     members: group.members.filter((member) => lastMemberships.get(member.id)?.groups.has(group.id)),
   }));
   const former = assignHomes(formerGroups, by, containers);
-  const visible = new Map(groups.map((group) => [group.id, group]));
   for (const { id } of snapshot.characters) {
     if (current.has(id)) continue;
     const home = former.get(id);

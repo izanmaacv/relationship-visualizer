@@ -3,6 +3,7 @@
 # relationship-visualizer
 
 An app for exploring complex relationships in stories and history at a chosen time, with spoiler settings. It has network, family-tree, and faction views; node positions are computed from the data. Faction mode shows group regions and their relations, with member counts instead of people. Network and faction views also work in 3D. Selecting a person in the network or a group in faction mode shows time-specific details and relations.
+Groups are hidden once their dissolved state is revealed and reappear if a later state makes them `active`.
 
 ## Before you use it
 
@@ -77,7 +78,8 @@ The app version, `APP_VERSION` (semver), and data format version, `FORMAT_VERSIO
 
 | Tool | Supported data formats |
 |---|---|
-| `1.5.0 and later` | `0.1` (legacy), `1.0`, `1.1`, `1.2` |
+| `1.6.0 and later` | `0.1` (legacy), `1.0`, `1.1`, `1.2` |
+| `1.5.0` | `0.1` (legacy), `1.0`, `1.1`, `1.2` |
 | `1.4.0` | `0.1` (legacy), `1.0`, `1.1` |
 | `1.3.0` | `0.1` (legacy), `1.0`, `1.1` |
 | `1.2.0` | `0.1` (legacy), `1.0`, `1.1` |

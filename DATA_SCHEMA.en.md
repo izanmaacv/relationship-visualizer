@@ -215,6 +215,7 @@ Write “believed to be the birth mother, later revealed to be the foster mother
 | `members` | Yes | People with `id`, `role`, `primary`, and time fields |
 | `relations` | Yes | Relations between groups; use `[]` if none |
 
+- When the resolved state has `status: "dissolved"`, hide the group; a later `active` state makes it visible again. A `reveal_at` delays the status change until it is revealed.
 - Group relations are `ally`, `hostile`, `at_war`, and `subject_of` (author `subject_of` on the subordinate side).
 - Faction mode displays membership counts and group relations. Derived lines from person relations are display-only; this does not change format `1.1`.
 - In 3D faction mode, label the selected group first, then groups nearer the viewer, avoiding overlap; use member count to break distance ties. Relation names are shown only for edges touching the selected group, or explicit edges when none is selected.

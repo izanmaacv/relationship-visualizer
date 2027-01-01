@@ -22,7 +22,7 @@ describe("dataset CLI", () => {
   it("version prints both independent versions", () => {
     const result = run("version");
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/relationship-visualizer 1\.5\.0 \/ データ形式 1\.2/);
+    expect(result.stdout).toMatch(/relationship-visualizer 1\.6\.0 \/ データ形式 1\.2/);
   });
 
   it.each(["validate", "build"])("%s refuses newer formats and suggests updating the bundle", (command) => {

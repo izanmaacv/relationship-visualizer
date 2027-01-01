@@ -141,29 +141,30 @@ export function createSnapshot(dataset: Dataset, options: SnapshotOptions): Snap
     (r) => characterIds.has(r.source) && characterIds.has(r.target) && isActive(scale, r, options),
   );
 
-  const presentGroups = dataset.groups.filter((g) => isPresent(scale, g, options));
-  const groupIds = new Set(presentGroups.map((g) => g.id));
-  const groups = presentGroups.flatMap((g): VisibleGroup[] => {
-    const state = resolveState(scale, g.states, options);
-    if (!state.name) return [];
-    return [
-      {
-        ...state,
-        id: g.id,
-        name: state.name,
-        category: g.category,
-        color: g.color,
-        parents: g.belongs_to
-          .filter((p) => groupIds.has(p.id) && isActive(scale, p, options))
-          .map((p) => p.id),
-        members: g.members
-          .filter((m) => characterIds.has(m.id) && isActive(scale, m, options))
-          .map(({ id, role, primary }) => ({ id, role, primary })),
-        relations: g.relations
-          .filter((r) => groupIds.has(r.target) && isActive(scale, r, options))
-          .map(({ type, target, label }) => ({ type, target, label })),
-      },
-    ];
+  const resolvedGroups = dataset.groups.flatMap((group) => {
+    if (!isPresent(scale, group, options)) return [];
+    const state = resolveState(scale, group.states, options);
+    if (!state.name || state.status === "dissolved") return [];
+    return [{ group, state }];
+  });
+  const groupIds = new Set(resolvedGroups.map(({ group }) => group.id));
+  const groups: VisibleGroup[] = resolvedGroups.map(({ group: g, state }) => {
+    return {
+      ...state,
+      id: g.id,
+      name: state.name!,
+      category: g.category,
+      color: g.color,
+      parents: g.belongs_to
+        .filter((p) => groupIds.has(p.id) && isActive(scale, p, options))
+        .map((p) => p.id),
+      members: g.members
+        .filter((m) => characterIds.has(m.id) && isActive(scale, m, options))
+        .map(({ id, role, primary }) => ({ id, role, primary })),
+      relations: g.relations
+        .filter((r) => groupIds.has(r.target) && isActive(scale, r, options))
+        .map(({ type, target, label }) => ({ type, target, label })),
+    };
   });
 
   return { characters, relations: [...relations, ...deriveSiblings(relations)], groups };
