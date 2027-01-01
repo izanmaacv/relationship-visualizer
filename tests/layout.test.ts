@@ -1212,6 +1212,15 @@ describe("3D", () => {
           const changing = ["changing_a", "changing_b", "changing_c", "changing_d"];
           expect(uncachedByParentB, `generations/${time}/parent_b cache`).toEqual(changing);
         }
+        if (arrangement === "generations") {
+          const parent = frames.get("parent_b");
+          for (const group of snapshot.groups.filter((candidate) => candidate.parents.includes("parent_b"))) {
+            const child = frames.get(group.id);
+            if (parent && child) {
+              expect(contains3d(parent, child), `generations/${time}/parent_b/${group.id}`).toBe(true);
+            }
+          }
+        }
         if (time >= 3) {
           const changing = ["changing_a", "changing_b", "changing_c", "changing_d"].map((id) => frames.get(id)!);
           for (const [index, a] of changing.entries()) {
