@@ -396,7 +396,7 @@ output {
 .region.selected {
   stroke-width: 3;
 }
-.region:focus-visible {
+.region:focus {
   outline: none;
 }
 .frame {
