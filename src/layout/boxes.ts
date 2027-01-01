@@ -316,11 +316,11 @@ export function spatialCellsFor(block: Block, order: Map<string, Seat>, planar =
   return cells;
 }
 
-function spatialGrid(block: Block, order: Map<string, Seat>): SpatialGrid {
+function spatialGrid(block: Block, order: Map<string, Seat>, planar = false): SpatialGrid {
   const cells = new Map<Block, Cell>();
   const columns = new Map<number, number>();
   const rows = new Map<number, number>();
-  for (const [child, cell] of spatialCellsFor(block, order)) {
+  for (const [child, cell] of spatialCellsFor(block, order, planar)) {
     cells.set(child, cell);
     columns.set(cell.col, Math.max(columns.get(cell.col) ?? 0, child.width));
     rows.set(cell.row, Math.max(rows.get(cell.row) ?? 0, child.height));
@@ -334,8 +334,9 @@ export function measureSpatialBlocks(
   pitches: Map<string, number>,
   whole: boolean,
   measureLeaves = true,
+  planar = false,
 ): void {
-  measureSpatialBlock(root, order, pitches, whole, measureLeaves);
+  measureSpatialBlock(root, order, pitches, whole, measureLeaves, planar);
 }
 
 function measureSpatialBlock(
@@ -344,6 +345,7 @@ function measureSpatialBlock(
   pitches: Map<string, number>,
   whole: boolean,
   measureLeaves: boolean,
+  planar: boolean,
 ): void {
   if (block.children.length === 0) {
     if (measureLeaves) measureOne(block);
@@ -351,8 +353,8 @@ function measureSpatialBlock(
     block.halfDepth = HALF_THICKNESS;
     return;
   }
-  block.children.forEach((child) => measureSpatialBlock(child, order, pitches, whole, measureLeaves));
-  const grid = spatialGrid(block, order);
+  block.children.forEach((child) => measureSpatialBlock(child, order, pitches, whole, measureLeaves, planar));
+  const grid = spatialGrid(block, order, planar);
   const columnWidths = [...grid.columns.values()];
   const rowHeights = [...grid.rows.values()];
   block.width = columnWidths.reduce((sum, width) => sum + width, FRAME_GAP_3D * Math.max(0, columnWidths.length - 1));

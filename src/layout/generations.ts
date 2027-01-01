@@ -274,7 +274,7 @@ export function generationLayout(
     unitsByBlock.set(block.id, rows);
   }
   measureBlocks(root, unitsByBlock);
-  if (spatial) measureSpatialBlocks(root, order.cells!, order.pitches!, false, false);
+  if (spatial) measureSpatialBlocks(root, order.cells!, order.pitches!, false, false, true);
   const columns = spatial ? columnsOfSpatial(root, order.cells!, order.pitches!) : columnsOf(root);
   const parents = new Map<string, string[]>();
   for (const relation of snapshot.relations) {
@@ -554,7 +554,7 @@ function orderFor(
     childOrder.set(block.id, block.children.map((child) => child.id));
   };
   orderBlocks(root);
-  if (spatial) measureSpatialBlocks(root, cells!, pitches!, true, false);
+  if (spatial) measureSpatialBlocks(root, cells!, pitches!, true, false, true);
   const columns = spatial ? columnsOfSpatial(root, cells!, pitches!) : columnsOf(root);
   const x = new Map<string, number>();
   for (const generation of rawRows) placeWholeRow(generation, unitsByBlock, columns, nodes, x);
