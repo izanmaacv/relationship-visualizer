@@ -6,6 +6,7 @@ export interface LabelBox {
   top: number;
   bottom: number;
   priority: number;
+  alternatives?: readonly { x: number; y: number }[];
 }
 
 interface Rectangle {
@@ -34,26 +35,30 @@ export function pickLabels(
   boxes: readonly LabelBox[],
   bounds: { halfWidth: number; halfHeight: number },
   fixed: readonly Omit<LabelBox, "id" | "priority">[] = [],
-): Set<string> {
+): Map<string, number> {
   const occupied = fixed.map(rectangle);
-  const kept = new Set<string>();
+  const kept = new Map<string, number>();
   const sorted = [...boxes].sort(
     (a, b) => b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 
   for (const box of sorted) {
-    if (
-      box.x - box.halfWidth < -bounds.halfWidth ||
-      box.x + box.halfWidth > bounds.halfWidth ||
-      box.y - box.top < -bounds.halfHeight ||
-      box.y + box.bottom > bounds.halfHeight
-    ) {
-      continue;
+    const positions = [{ x: box.x, y: box.y }, ...(box.alternatives ?? [])];
+    for (const [index, position] of positions.entries()) {
+      if (
+        position.x - box.halfWidth < -bounds.halfWidth ||
+        position.x + box.halfWidth > bounds.halfWidth ||
+        position.y - box.top < -bounds.halfHeight ||
+        position.y + box.bottom > bounds.halfHeight
+      ) {
+        continue;
+      }
+      const area = rectangle({ ...box, ...position });
+      if (occupied.some((other) => overlaps(area, other))) continue;
+      kept.set(box.id, index);
+      occupied.push(area);
+      break;
     }
-    const area = rectangle(box);
-    if (occupied.some((other) => overlaps(area, other))) continue;
-    kept.add(box.id);
-    occupied.push(area);
   }
 
   return kept;

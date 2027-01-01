@@ -495,9 +495,9 @@ export class SpaceScene {
       x - box.halfWidth <= clientWidth / 2 &&
       y + box.bottom >= -clientHeight / 2 &&
       y - box.top <= clientHeight / 2;
-    const projectSprite = (sprite: Sprite) => {
+    const projectSprite = (sprite: Sprite, position = sprite.position) => {
       const { width, height } = sprite.userData as { width: number; height: number };
-      const projected = onScreen(sprite.position, {
+      const projected = onScreen(position, {
         halfWidth: width / 2,
         top: height / 4,
         bottom: height / 4,
@@ -505,46 +505,104 @@ export class SpaceScene {
       projected.x += (0.5 - sprite.center.x) * projected.box.halfWidth * 2;
       return projected;
     };
+    const scaleAt = (position: Vector3) =>
+      Math.min(MAX_ENLARGE, Math.max(1, this.camera.position.distanceTo(position) / pixelsPerUnit));
     const countRange = this.regionLabels.reduce(
       (range, { region }) => Math.max(range, region.count + 1),
       1,
     );
+    const regionAnchors = new Map<string, { title: Vector3; count: Vector3 }[]>();
     const regionBoxes: LabelBox[] = this.regionLabels.flatMap(({ region, title, count }) => {
-      const [titleAt, countAt] = [projectSprite(title), projectSprite(count)];
-      if (titleAt.depth <= 0 || countAt.depth <= 0) return [];
-      const left = Math.min(titleAt.x - titleAt.box.halfWidth, countAt.x - countAt.box.halfWidth);
-      const right = Math.max(titleAt.x + titleAt.box.halfWidth, countAt.x + countAt.box.halfWidth);
-      const top = Math.min(titleAt.y - titleAt.box.top, countAt.y - countAt.box.top);
-      const bottom = Math.max(titleAt.y + titleAt.box.bottom, countAt.y + countAt.box.bottom);
-      const y = (top + bottom) / 2;
+      const titleHeight = (title.userData as { height: number }).height;
+      const anchors = [
+        toVector({ ...region, y: region.y - region.radius + 12 }),
+        toVector(region),
+        toVector({ ...region, y: region.y + region.radius - 12 }),
+      ];
+      const candidates = anchors.map((titlePosition) => {
+        const countPosition = titlePosition.clone();
+        countPosition.y -= titleHeight * scaleAt(titlePosition) + 4;
+        const titleAt = projectSprite(title, titlePosition);
+        const countAt = projectSprite(count, countPosition);
+        if (titleAt.depth <= 0 || countAt.depth <= 0) {
+          return { title: titlePosition, count: countPosition };
+        }
+        const left = Math.min(titleAt.x - titleAt.box.halfWidth, countAt.x - countAt.box.halfWidth);
+        const right = Math.max(titleAt.x + titleAt.box.halfWidth, countAt.x + countAt.box.halfWidth);
+        const top = Math.min(titleAt.y - titleAt.box.top, countAt.y - countAt.box.top);
+        const bottom = Math.max(titleAt.y + titleAt.box.bottom, countAt.y + countAt.box.bottom);
+        const y = (top + bottom) / 2;
+        return {
+          title: titlePosition,
+          count: countPosition,
+          box: {
+            x: (left + right) / 2,
+            y,
+            halfWidth: (right - left) / 2,
+            top: y - top,
+            bottom: bottom - y,
+          },
+        };
+      });
+      regionAnchors.set(region.groupId, candidates);
+      const size = candidates.find(({ box }) => box)?.box;
+      if (!size) return [];
+      const primary = candidates[0]?.box;
       return [
         {
           id: region.groupId,
-          x: (left + right) / 2,
-          y,
-          halfWidth: (right - left) / 2,
-          top: y - top,
-          bottom: bottom - y,
+          x: primary?.x ?? Infinity,
+          y: primary?.y ?? Infinity,
+          halfWidth: size.halfWidth,
+          top: size.top,
+          bottom: size.bottom,
           priority:
             (region.groupId === this.content?.selectedGroup ? 2 * countRange : 0) +
             (region.depth === 0 ? countRange : 0) +
             region.count,
+          alternatives: candidates.slice(1).map(({ box }) => ({
+            x: box?.x ?? Infinity,
+            y: box?.y ?? Infinity,
+          })),
         },
       ];
     });
     const keptRegionLabels = pickLabels(regionBoxes, bounds);
     for (const { region, title, count } of this.regionLabels) {
-      title.visible = count.visible = keptRegionLabels.has(region.groupId);
+      const index = keptRegionLabels.get(region.groupId);
+      const anchor = index === undefined ? undefined : regionAnchors.get(region.groupId)?.[index];
+      title.visible = count.visible = anchor !== undefined;
+      if (anchor) {
+        title.position.copy(anchor.title);
+        count.position.copy(anchor.count);
+      }
     }
-    const fixed = regionBoxes
-      .filter(({ id }) => keptRegionLabels.has(id))
-      .map(({ id: _id, priority: _priority, ...box }) => box);
+    const fixed = regionBoxes.flatMap((regionBox) => {
+      const index = keptRegionLabels.get(regionBox.id);
+      if (index === undefined) return [];
+      const positions = [
+        { x: regionBox.x, y: regionBox.y },
+        ...(regionBox.alternatives ?? []),
+      ];
+      const position = positions[index];
+      return position
+        ? [
+            {
+              x: position.x,
+              y: position.y,
+              halfWidth: regionBox.halfWidth,
+              top: regionBox.top,
+              bottom: regionBox.bottom,
+            },
+          ]
+        : [];
+    });
     const people = this.nodes
       .map((n) => onScreen(toVector(n), n.box))
       .filter((person) => person.depth > 0 && onCanvas(person));
     const titles = this.surroundings.children
       .filter((child): child is Sprite => child instanceof Sprite && child.visible)
-      .map(projectSprite)
+      .map((sprite) => projectSprite(sprite))
       .filter((title) => title.depth > 0 && onCanvas(title));
     const visible = ({ x, y, box }: Point & { box: Box }) =>
       Math.abs(x) + box.halfWidth <= clientWidth / 2 &&
@@ -871,7 +929,7 @@ export class SpaceScene {
         group?.color ?? "#64748b",
         region.depth === 0 ? 13 : 11,
       );
-      countLabel.position.copy(toVector({ ...labelAt, y: labelAt.y + 18 }));
+      countLabel.position.copy(toVector(labelAt));
       this.surroundings.add(countLabel);
       this.regionLabels.push({ region, title: regionTitle, count: countLabel });
     }
