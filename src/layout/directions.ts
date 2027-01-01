@@ -107,7 +107,14 @@ export function groupHeadings3d(dataset: Dataset, groupBy: GroupBy, pulls: Pulls
       const fraction = area * (sizes.get(id)! / denominator);
       const childHeading = assigned[index]!;
       headings.set(id, childHeading);
-      placeChildren(id, fraction, capAngle(fraction, children.length + Number(ownSize > 0)), childHeading);
+      const childCap = Math.max(
+        0.02,
+        Math.min(
+          capAngle(fraction, children.length + Number(ownSize > 0)),
+          cap - angle(childHeading, heading),
+        ),
+      );
+      placeChildren(id, fraction, childCap, childHeading);
     });
   }
 
