@@ -57,6 +57,8 @@ Use Node.js 24.
 
 Each app release entry in `CHANGELOG.md` states the supported `FORMAT_VERSION`.
 
+- Consider backward compatibility in every change: existing datasets and old format versions should keep opening where practical. Keeping it is not mandatory; when a change breaks it, follow the breaking-change rule above and state it in `CHANGELOG.md`.
+
 ## Distributing the dataset validator
 
 - Dataset repositories use `tools/dataset.mjs`, a Node.js ESM bundle of `scripts/dataset.ts` and its dependencies.
