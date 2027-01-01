@@ -149,6 +149,14 @@ const metaBase = {
   supported_langs: z.array(z.string()).min(1),
   ranks: z.array(z.strictObject({ id, order: z.number(), label: localized })).optional(),
   custom_relation_types: z.array(customRelationType).optional(),
+  category_labels: z
+    .strictObject({
+      nation: localized.optional(),
+      house: localized.optional(),
+      faction: localized.optional(),
+      organization: localized.optional(),
+    })
+    .optional(),
   layout: layout.optional(),
 };
 

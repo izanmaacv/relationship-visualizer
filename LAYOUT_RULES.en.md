@@ -146,7 +146,7 @@ Keep the authored relation direction: the author is `source`, and the other pers
 
 **Purpose:** See who belongs to each faction. Supports 2D and 3D.
 
-1. Choose nation, house, faction, or organization.
+1. Choose nation, house, faction, or organization. Use `category_labels` to change the displayed names.
 2. Place each person in one faction only. Priority: direct membership, `primary`, then membership through a parent group.
 3. Enclose people in each faction with a 2D region or a translucent 3D sphere. Put faction relation labels on edges where they do not overlap people or names.
 4. Enclose child groups inside parent groups.
@@ -169,7 +169,7 @@ Write only values to change under `layout` in `meta.json`. Omitted values use th
 | `network.arrangement` | `generations` | Faction arrangement: `generations`, `boxes`, or `radial` |
 | `network.lineage` | `["child_of"]` | Directed relation IDs used to place upper roles above lower roles in Generations |
 | `network.axis` | Most connected person | Person IDs to place at the center |
-| `network.direction_by` | `nation` | Grouping: `nation`, `house`, `faction`, `organization`, or `none` |
+| `network.direction_by` | `nation` | Grouping: `nation`, `house`, `faction`, `organization`, or `none`. Use `category_labels` to change the displayed category names |
 | `network.direction_pull` | 8 | Radial attraction toward group direction (0–10) |
 | `tree.generations` | 2 | Generations initially shown in each direction; integer ≥1 or `"all"` |
 | `tree.primary_parent` | `adoptive` | Parent used for adopted children: `adoptive` or `biological` |

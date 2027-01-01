@@ -33,9 +33,9 @@ describe("手元の統合JSONを開く", () => {
 
   it("新しい形式は厳密なオブジェクト検査より先に断る", () => {
     const dataset = structuredClone(buildExample("ash-tower"));
-    dataset.meta.schema_version = "1.1";
+    dataset.meta.schema_version = "1.2";
     expect(failure(JSON.stringify(dataset)).message).toBe(
-      "このデータは形式 1.1 です。このアプリは形式 1.0 まで対応しています。新しいアプリで開いてください",
+      "このデータは形式 1.2 です。このアプリは形式 1.1 まで対応しています。新しいアプリで開いてください",
     );
   });
 

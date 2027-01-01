@@ -69,6 +69,13 @@ export function validateDataset({ meta, characters, groups }: SourceDataset): Is
 
   if (meta.schema_version === "0.1") warn("meta.schema_version", 'schema_version を "1.0" にしてください');
 
+  if (meta.category_labels !== undefined) {
+    const [major, minor] = meta.schema_version.split(".").map(Number) as [number, number];
+    if (major < 1 || (major === 1 && minor < 1)) {
+      error("meta.category_labels", 'category_labels は形式 1.1 以降で使えます。schema_version を "1.1" にしてください');
+    }
+  }
+
   const scale = createTimeScale(meta);
   const types = relationTypesFor(meta);
   const ranks = new Set((meta.ranks ?? []).map((r) => r.id));
