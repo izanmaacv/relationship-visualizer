@@ -681,7 +681,7 @@ function columnsOfSpatial(root: Block, cells: Map<string, Seat>, pitches: Map<st
     const innerRight = left + block.width - pad;
     columns.set(block.id, { left: innerLeft, right: innerRight, z: anchorZ });
     if (block.children.length === 0) return;
-    const layoutCells = spatialCellsFor(block, cells);
+    const layoutCells = spatialCellsFor(block, cells, true);
     const cellOf = (child: Block): Cell => layoutCells.get(child)!;
     const widths = new Map<number, number>();
     for (const child of block.children) {

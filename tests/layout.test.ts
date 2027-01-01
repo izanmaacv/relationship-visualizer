@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { arrowEnd } from "../src/app/style.ts";
-import { assignHomes, containerTree, pathToTop } from "../src/layout/affiliation.ts";
+import { assignHomes, containerTree, pathToTop, wholeGroups } from "../src/layout/affiliation.ts";
 import { NODE_RADIUS, overlap } from "../src/layout/box.ts";
+import { spatialCellsFor, type Block } from "../src/layout/boxes.ts";
 import { groupDirections, groupHeadings3d } from "../src/layout/directions.ts";
 import { egoLayout } from "../src/layout/ego.ts";
 import { computeLayout, layoutModes, type LayoutRequest } from "../src/layout/engine.ts";
@@ -57,7 +58,7 @@ function groupingDataset(): Dataset {
 
 function reparentingDataset(): Dataset {
   const data = groupingDataset();
-  data.characters = data.characters.slice(0, 6);
+  data.characters = data.characters.slice(0, 8);
   const group = (
     id: string,
     category: "nation" | "house",
@@ -75,6 +76,10 @@ function reparentingDataset(): Dataset {
     group("parent_a", "nation", ["p0", "p1"]),
     group("parent_b", "nation", ["p2", "p3"]),
     group("changing", "house", ["p4", "p5"], [
+      { id: "parent_a", from: "vol1", to: "vol2" },
+      { id: "parent_b", from: "vol3" },
+    ]),
+    group("changing_b", "house", ["p6", "p7"], [
       { id: "parent_a", from: "vol1", to: "vol2" },
       { id: "parent_b", from: "vol3" },
     ]),
@@ -1016,6 +1021,31 @@ describe("3D", () => {
     inner.z! - inner.halfDepth! >= outer.z! - outer.halfDepth! - 1e-8 &&
     inner.z! + inner.halfDepth! <= outer.z! + outer.halfDepth! + 1e-8;
 
+  it("世代順の欠落セルは3D列と層へ分ける", () => {
+    const block = (id: string): Block => ({
+      id,
+      people: [],
+      children: [],
+      columns: 0,
+      width: 10,
+      height: 10,
+    });
+    const cached = block("cached");
+    const missing = ["missing_a", "missing_b", "missing_c", "missing_d"].map(block);
+    const parent = { ...block("parent"), children: [cached, ...missing] };
+    const cells = spatialCellsFor(
+      parent,
+      new Map([[cached.id, { index: 0, cell: { col: 0, row: 0, layer: 2 } }]]),
+      true,
+    );
+    expect(missing.map((child) => cells.get(child))).toEqual([
+      { col: 0, row: 0, layer: 3 },
+      { col: 1, row: 0, layer: 3 },
+      { col: 0, row: 0, layer: 4 },
+      { col: 1, row: 0, layer: 4 },
+    ]);
+  });
+
   it("相関図と勢力図だけが対応する", () => {
     expect(layoutModes.filter((m) => m.spatial).map((m) => m.id)).toEqual(["network", "faction"]);
   });
@@ -1128,6 +1158,24 @@ describe("3D", () => {
             const outer = frames.get(parent);
             if (outer) expect(contains3d(outer, inner), `${arrangement}/${time}/${parent}/${group.id}`).toBe(true);
           }
+        }
+        if (arrangement === "generations" && time >= 3) {
+          const wholeTree = containerTree(wholeGroups(dataset), "nation");
+          const cachedChildren = new Set(
+            [...wholeTree].filter(([, parent]) => parent === "parent_b").map(([id]) => id),
+          );
+          const uncachedByParentB = snapshot.groups
+            .filter((group) => group.parents.includes("parent_b") && !cachedChildren.has(group.id))
+            .map((group) => group.id)
+            .sort();
+          expect(uncachedByParentB, `generations/${time}/parent_b cache`).toEqual(["changing", "changing_b"]);
+          const a = frames.get("changing")!;
+          const b = frames.get("changing_b")!;
+          const intersects =
+            Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth - 1e-8 &&
+            Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight - 1e-8 &&
+            Math.abs(a.z! - b.z!) < a.halfDepth! + b.halfDepth! - 1e-8;
+          expect(intersects, `generations/${time}/changing×changing_b`).toBe(false);
         }
       }
     }
