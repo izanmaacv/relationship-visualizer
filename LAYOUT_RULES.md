@@ -33,6 +33,7 @@
 6. 同じ2人の間の線は、曲がり方を変えて並べます。
 
 画面の「陣営」で国家・家門・派閥・組織を選びます。「なし」では通常の相関図配置になり、「並べ方」は適用しません。
+「作品の設定に合わせる」では `network.direction_by_changes` に従って時点ごとに分け方を変えます。個別の分け方を選ぶと固定されます。
 陣営を選んだときの並べ方は「世代順」（初期値）、「四角い枠」、「円形」です。
 
 ### 世代順（初期値）
@@ -158,6 +159,7 @@
 | 3D | 上位領域は3軸に配置し、子領域は親の面内に置きます。領域名は選択中のグループを優先し、次に手前のグループを優先して重ならないものを表示します。距離が同じなら人数が多い順です。関係名は選択中のグループに関わるもの（未選択時は明示関係のみ）を表示します。 |
 
 派生線の表示は「人物の関係から補う」で切り替えます（既定ON）。領域の色はグループ色、未所属領域は灰色です。
+「作品の設定に合わせる」では `faction.group_by_changes` に従って時点ごとに分け方を変えます。個別の分け方を選ぶと固定されます。
 
 ## 5. 作品ごとの調整
 
@@ -172,10 +174,12 @@
 | `network.lineage` | `["child_of"]` | 世代順で上段から下段へ並べる有向関係のID一覧 |
 | `network.axis` | 関係の最も多い1人 | 中央に置く人物IDの一覧 |
 | `network.direction_by` | `nation` | 陣営の分け方。`nation` / `house` / `faction` / `organization` / `none`。分類の表示名は `category_labels` で変更できます |
+| `network.direction_by_changes` | なし | 時点ごとに陣営の分け方を変更（形式 `1.2` 以降。`from` は時間軸順） |
 | `network.direction_pull` | 8 | 円形で、所属グループの方向へ寄せる強さ（0〜10） |
 | `tree.generations` | 2 | 最初に前後へ表示する世代数。1以上の整数、または `"all"`（全世代） |
 | `tree.primary_parent` | `adoptive` | 養子を置く親。`adoptive` または `biological` |
-| `faction.group_by` | `nation` | 最初の分け方。`nation` / `house` / `faction` / `organization` |
+| `faction.group_by` | `nation` | 作品設定での最初の分け方。`nation` / `house` / `faction` / `organization` |
+| `faction.group_by_changes` | なし | 時点ごとに分け方を変更（形式 `1.2` 以降。`from` は時間軸順） |
 | `faction.ally_distance` | 0.7 | 同盟する陣営の距離の倍率 |
 | `faction.hostile_distance` | 1.6 | 敵対する陣営の距離の倍率 |
 

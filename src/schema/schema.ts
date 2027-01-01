@@ -123,6 +123,7 @@ const layout = z.strictObject({
       lineage: z.array(z.string()).optional(),
       axis: z.array(id).optional(),
       direction_by: directionBy.optional(),
+      direction_by_changes: z.array(z.strictObject({ from: time, direction_by: directionBy })).optional(),
       direction_pull: strength.optional(),
     })
     .optional(),
@@ -135,6 +136,7 @@ const layout = z.strictObject({
   faction: z
     .strictObject({
       group_by: groupBy.optional(),
+      group_by_changes: z.array(z.strictObject({ from: time, group_by: groupBy })).optional(),
       ally_distance: z.number().positive().optional(),
       hostile_distance: z.number().positive().optional(),
     })

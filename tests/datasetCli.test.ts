@@ -22,15 +22,15 @@ describe("dataset CLI", () => {
   it("version prints both independent versions", () => {
     const result = run("version");
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/relationship-visualizer 1\.4\.0 \/ データ形式 1\.1/);
+    expect(result.stdout).toMatch(/relationship-visualizer 1\.5\.0 \/ データ形式 1\.2/);
   });
 
   it.each(["validate", "build"])("%s refuses newer formats and suggests updating the bundle", (command) => {
     tempDir = mkdtempSync(join(tmpdir(), "dataset-version-"));
-    writeFileSync(join(tempDir, "meta.json"), JSON.stringify({ schema_version: "1.2" }));
+    writeFileSync(join(tempDir, "meta.json"), JSON.stringify({ schema_version: "1.3" }));
     const result = run(command, tempDir);
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("このデータは形式 1.2 です");
+    expect(result.stderr).toContain("このデータは形式 1.3 です");
     expect(result.stderr).toContain("tools/dataset.mjs を更新してください");
   });
 });

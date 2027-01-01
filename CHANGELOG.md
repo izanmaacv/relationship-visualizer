@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.5.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.5.0`、対応する `FORMAT_VERSION` は `1.2` です。作品設定で相関図と勢力図の分け方を時点ごとに変更できます。
+- **English:** App `APP_VERSION` is `1.5.0`; supported `FORMAT_VERSION` is `1.2`. Work settings can change the grouping in network and faction views over time.
+
 ## 1.4.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.4.0`、対応する `FORMAT_VERSION` は `1.1` です。勢力図をグループ中心にし、人数と明示・人物関係由来のグループ関係を表示します。表示だけの変更です。

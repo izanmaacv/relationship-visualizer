@@ -1,6 +1,6 @@
 日本語 | [English](DATA_SCHEMA.en.md)
 
-# データ仕様（データ形式 1.1）
+# データ仕様（データ形式 1.2）
 
 作品リポジトリに置くJSONの書き方です。実例は `examples/ash-tower/` にあります。
 
@@ -57,7 +57,7 @@ dataset-xxx/
 
 | 項目 | 必須 | 内容 |
 |---|---|---|
-| `schema_version` | 必須 | データ形式の版（現行は `1.1`、`0.1` は旧形式） |
+| `schema_version` | 必須 | データ形式の版（現行は `1.2`、`0.1` は旧形式） |
 | `id` / `title` | 必須 | 作品IDと作品名 |
 | `default_lang` / `supported_langs` | 必須 | 既定の言語と対応言語 |
 | `timeline_mode` | 必須 | `discrete`（巻・章）または `continuous`（年・日付） |
@@ -71,6 +71,20 @@ dataset-xxx/
 ```json
 {
   "category_labels": { "house": { "ja": "寮", "en": "House" } }
+}
+```
+
+| 項目 | 内容 |
+|---|---|
+| `layout.faction.group_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "group_by": "faction" }` の配列。時点は時間軸順に並べます。 |
+| `layout.network.direction_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "direction_by": "none" }` の配列。`direction_by` は `nation` / `house` / `faction` / `organization` / `none`。時点は時間軸順に並べます。 |
+
+```json
+{
+  "layout": {
+    "faction": { "group_by": "house", "group_by_changes": [{ "from": "vol5", "group_by": "faction" }] },
+    "network": { "direction_by": "nation", "direction_by_changes": [{ "from": "vol3", "direction_by": "faction" }] }
+  }
 }
 ```
 
@@ -253,4 +267,5 @@ dataset-xxx/
 
 | 形式 | 追加項目 |
 |---|---|
+| `1.2` | `layout.faction.group_by_changes`、`layout.network.direction_by_changes` |
 | `1.1` | `category_labels` |

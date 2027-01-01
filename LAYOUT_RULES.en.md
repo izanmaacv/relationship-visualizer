@@ -33,6 +33,7 @@ Steps 1, 3, and 4 are shared by all modes. Only step 2 differs. Existing librari
 6. Bend multiple edges between the same two people differently.
 
 Use “Faction” to choose nation, house, faction, or organization. “None” uses the normal force-based network layout; it does not apply “Arrangement”.
+“Match work settings” follows `network.direction_by_changes` over time. Choosing a specific grouping keeps it fixed.
 
 When a faction is selected, arrangements are “Generations” (default), “Boxes”, and “Radial”.
 
@@ -159,6 +160,7 @@ Keep the authored relation direction: the author is `source`, and the other pers
 | 3D | Place top-level regions in all three axes; keep nested regions in the parent plane. Prioritize the selected group, then groups nearer the viewer; use member count to break distance ties, and show only non-overlapping region labels. Name only relations touching the selected group, or explicit relations when none is selected. |
 
 The “Derive from people’s relations” toggle is on by default and hides derived lines when off.
+“Match work settings” follows `faction.group_by_changes` over time. Choosing a specific grouping keeps it fixed.
 
 ## 5. Per-work settings
 
@@ -173,10 +175,12 @@ Write only values to change under `layout` in `meta.json`. Omitted values use th
 | `network.lineage` | `["child_of"]` | Directed relation IDs used to place upper roles above lower roles in Generations |
 | `network.axis` | Most connected person | Person IDs to place at the center |
 | `network.direction_by` | `nation` | Grouping: `nation`, `house`, `faction`, `organization`, or `none`. Use `category_labels` to change the displayed category names |
+| `network.direction_by_changes` | None | Change network grouping over time (format `1.2` or later; `from` values are in timeline order) |
 | `network.direction_pull` | 8 | Radial attraction toward group direction (0–10) |
 | `tree.generations` | 2 | Generations initially shown in each direction; integer ≥1 or `"all"` |
 | `tree.primary_parent` | `adoptive` | Parent used for adopted children: `adoptive` or `biological` |
-| `faction.group_by` | `nation` | Initial grouping: `nation`, `house`, `faction`, or `organization` |
+| `faction.group_by` | `nation` | Initial work grouping: `nation`, `house`, `faction`, or `organization` |
+| `faction.group_by_changes` | None | Change faction grouping over time (format `1.2` or later; `from` values are in timeline order) |
 | `faction.ally_distance` | 0.7 | Distance multiplier for allied factions |
 | `faction.hostile_distance` | 1.6 | Distance multiplier for hostile factions |
 
