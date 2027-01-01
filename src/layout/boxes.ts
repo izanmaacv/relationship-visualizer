@@ -362,17 +362,21 @@ function measureSpatialBlock(
     block.height += 2 * FRAME_PADDING + FRAME_TITLE;
   }
 
-  const pitchFloor = Math.max(
-    2 * HALF_THICKNESS + 2 * DEPTH_PADDING,
-    block.children.reduce((sum, child) => sum + (child.width + child.height) / 2, 0) / block.children.length,
-    ...block.children.map((child) => child.height + FRAME_GAP_3D + 1),
+  const depthFloor =
     2 *
       Math.max(
         ...block.children.map((child) => Math.abs(child.zOffset ?? 0) + (child.halfDepth ?? HALF_THICKNESS)),
       ) +
-      2 * DEPTH_PADDING,
+    2 * DEPTH_PADDING;
+  const pitchFloor = Math.max(
+    depthFloor,
+    block.children.reduce((sum, child) => sum + (child.width + child.height) / 2, 0) / block.children.length,
+    ...block.children.map((child) => child.height + FRAME_GAP_3D + 1),
   );
-  const pitch = Math.max(pitches.get(block.id) ?? 0, pitchFloor);
+  const cachedPitch = pitches.get(block.id);
+  const pitch = whole
+    ? Math.max(cachedPitch ?? 0, pitchFloor)
+    : Math.max(cachedPitch ?? depthFloor, depthFloor);
   block.layerPitch = pitch;
   if (whole) pitches.set(block.id, pitch);
   const layerIds = [...new Set([...grid.cells.values()].map((cell) => cell.layer))].sort((a, b) => a - b);
