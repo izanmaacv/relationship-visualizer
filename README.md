@@ -50,10 +50,10 @@ VITE_DEFAULT_DATA=owner/repository
 
 | 作品 | 範囲 | 人数 | データ | 画面 |
 |---|---|---|---|---|
-| ヨーロッパの王室 | 1485〜1558年 | 32人 | [dataset-european-royalty](https://github.com/izanmaacv/dataset-european-royalty) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-european-royalty@v1.0) |
-| 映画版ハリー・ポッター | 映画8作 | 46人 | [dataset-harry-potter-films](https://github.com/izanmaacv/dataset-harry-potter-films) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-harry-potter-films@v1.0) |
-| 本好きの下剋上 | 原作小説 第一部〜第五部 | 47人 | [dataset-ascendance-of-a-bookworm](https://github.com/izanmaacv/dataset-ascendance-of-a-bookworm) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-ascendance-of-a-bookworm@v1.0) |
-| スター・ウォーズ | エピソード1〜9（公開順） | 46人 | [dataset-star-wars](https://github.com/izanmaacv/dataset-star-wars) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-star-wars@v1.0) |
+| ヨーロッパの王室 | 1485〜1558年 | 32人 | [dataset-european-royalty](https://github.com/izanmaacv/dataset-european-royalty) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-european-royalty) |
+| 映画版ハリー・ポッター | 映画8作 | 95人 | [dataset-harry-potter-films](https://github.com/izanmaacv/dataset-harry-potter-films) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-harry-potter-films) |
+| 本好きの下剋上 | 原作小説 第一部〜第五部 | 47人 | [dataset-ascendance-of-a-bookworm](https://github.com/izanmaacv/dataset-ascendance-of-a-bookworm) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-ascendance-of-a-bookworm) |
+| スター・ウォーズ | エピソード1〜9（公開順） | 46人 | [dataset-star-wars](https://github.com/izanmaacv/dataset-star-wars) | [開く](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-star-wars) |
 
 ほかのデータセットは、GitHubのトピック [relationship-visualizer-dataset](https://github.com/topics/relationship-visualizer-dataset) で探せます。
 
