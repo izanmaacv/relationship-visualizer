@@ -55,6 +55,33 @@ function groupingDataset(): Dataset {
   return data;
 }
 
+function reparentingDataset(): Dataset {
+  const data = groupingDataset();
+  data.characters = data.characters.slice(0, 6);
+  const group = (
+    id: string,
+    category: "nation" | "house",
+    members: string[],
+    belongs_to: Dataset["groups"][number]["belongs_to"] = [],
+  ): Dataset["groups"][number] => ({
+    ...structuredClone(data.groups[0]!),
+    id,
+    category,
+    members: members.map((person) => ({ id: person })),
+    belongs_to,
+    relations: [],
+  });
+  data.groups = [
+    group("parent_a", "nation", ["p0", "p1"]),
+    group("parent_b", "nation", ["p2", "p3"]),
+    group("changing", "house", ["p4", "p5"], [
+      { id: "parent_a", from: "vol1", to: "vol2" },
+      { id: "parent_b", from: "vol3" },
+    ]),
+  ];
+  return data;
+}
+
 function overlapping({ nodes }: LayoutResult): string[] {
   return nodes.flatMap((a, i) =>
     nodes.slice(i + 1).flatMap((b) => (overlap(a, b) ? [`${a.key}×${b.key}`] : [])),
@@ -1044,6 +1071,30 @@ describe("3D", () => {
           for (const parent of group.parents) {
             const outer = frames.get(parent);
             if (outer) expect(contains3d(outer, inner), `${parent} contains ${group.id}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("親を変える下位グループでも箱と世代順の3D配置が全時点で崩れない", () => {
+    const dataset = reparentingDataset();
+    for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
+      for (const arrangement of ["boxes", "generations"] as const) {
+        const { snapshot, layout: result } = spatial({ mode: "network", time, arrangement }, dataset);
+        const frames = new Map(result.frames!.map((frame) => [frame.groupId, frame]));
+        const homes = assignHomes(snapshot.groups, "nation", containerTree(snapshot.groups, "nation"));
+        for (const node of result.nodes) {
+          const home = homes.get(node.id);
+          const frame = home ? frames.get(home) : undefined;
+          if (frame) expect(inside3d(frame, node), `${arrangement}/${time}/${node.id}`).toBe(true);
+        }
+        for (const group of snapshot.groups) {
+          const inner = frames.get(group.id);
+          if (!inner) continue;
+          for (const parent of group.parents) {
+            const outer = frames.get(parent);
+            if (outer) expect(contains3d(outer, inner), `${arrangement}/${time}/${parent}/${group.id}`).toBe(true);
           }
         }
       }
