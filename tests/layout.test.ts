@@ -1226,7 +1226,12 @@ describe("3D", () => {
     expect(angle("group_a", "group_c")).toBeGreaterThan(angle("group_a", "group_d"));
 
     const nested = structuredClone(data);
-    const group = (id: string, category: "nation" | "house", parent: string | undefined, people: string[]) => ({
+    const group = (
+      id: string,
+      category: "nation" | "house" | "organization",
+      parent: string | undefined,
+      people: string[],
+    ) => ({
       ...structuredClone(data.groups[0]!),
       id,
       category,
@@ -1235,18 +1240,27 @@ describe("3D", () => {
       relations: [],
     });
     nested.groups = [
-      group("top_a", "nation", undefined, []),
-      group("top_b", "nation", undefined, ["p4", "p5"]),
-      group("sub_a", "house", "top_a", ["p0", "p1"]),
-      group("sub_b", "house", "top_a", ["p2", "p3"]),
+      group("top_a", "nation", undefined, ["p0"]),
+      group("top_b", "nation", undefined, ["p3", "p4"]),
+      group("top_c", "nation", undefined, ["p5", "p6"]),
+      group("top_d", "nation", undefined, ["p7", "p8"]),
+      group("top_e", "nation", undefined, ["p9", "p10"]),
+      group("top_f", "nation", undefined, ["p11"]),
+      group("top_g", "nation", undefined, ["p12"]),
+      group("top_h", "nation", undefined, ["p13"]),
+      group("sub_a", "house", "top_a", ["p1", "p2"]),
+      group("deep_a", "organization", "sub_a", ["p1", "p2"]),
+      group("deep_b", "organization", "deep_a", ["p1", "p2"]),
+      group("deep_c", "organization", "deep_b", ["p1", "p2"]),
+      group("deep_d", "organization", "deep_c", ["p1", "p2"]),
     ];
     const nestedHeadings = groupHeadings3d(nested, "nation", { bonds: new Map(), central: new Map() });
     const parent = nestedHeadings.get("top_a")!;
-    const radius = Math.PI / 2;
-    for (const child of ["sub_a", "sub_b"]) {
+    const radius = Math.acos(1 - 2 * (4 / 22));
+    for (const child of ["sub_a", "deep_a", "deep_b", "deep_c", "deep_d"]) {
       const heading = nestedHeadings.get(child)!;
       const childAngle = Math.acos(parent.x * heading.x + parent.y * heading.y + parent.z * heading.z);
-      expect(childAngle).toBeLessThan(radius);
+      expect(childAngle).toBeLessThanOrEqual(radius + 1e-9);
     }
   });
 
