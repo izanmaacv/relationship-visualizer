@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { groupDetails } from "../src/app/groupDetails.ts";
 import { computeLayout } from "../src/layout/engine.ts";
 import { allGroups, hideGroups, NO_GROUP, occupiedFrames, shownPeople, shownRegions, toggleGroup } from "../src/app/groupFilter.ts";
 import { createSnapshot } from "../src/time/snapshot.ts";
@@ -48,6 +49,27 @@ describe("グループのタグ", () => {
     expect(frames([])).toEqual([]);
     expect(frames(["ragnar"])).toEqual(["garm_empire", "house_garm"]);
     expect(frames(["konrad"])).toEqual(["garm_empire"]);
+  });
+
+  it("グループ詳細の一覧ではタグで隠した人を除き、領域の人数は保つ", () => {
+    const snapshot = at(5);
+    const { layout } = computeLayout(crowns, {
+      mode: "faction",
+      groupBy: "house",
+      time: 5,
+      spoilerGuard: true,
+      lang: "ja",
+    });
+    const all = new Set(snapshot.characters.map((person) => person.id));
+    const before = groupDetails(snapshot, layout, crowns.meta, "house", "house_elster", all)!;
+    const off = toggleGroup(crowns, new Set(), "house_elster");
+    const shown = shownPeople(snapshot, off);
+    const after = groupDetails(snapshot, layout, crowns.meta, "house", "house_elster", shown)!;
+
+    expect(before.members.map((person) => person.id)).toContain("otto");
+    expect(shown.has("otto")).toBe(false);
+    expect(after.members.map((person) => person.id)).not.toContain("otto");
+    expect(after.count).toBe(before.count);
   });
 
   it("オフのグループと未所属の領域を隠し、接続する派生線も隠す", () => {
