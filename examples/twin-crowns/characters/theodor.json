@@ -1,0 +1,27 @@
+{
+  "id": "theodor",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "テオドール・ローデン", "en": "Theodor Rhoden" },
+      "title": { "ja": "王太子", "en": "Crown prince" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "誠実だが政争に不慣れな王太子。", "en": "An honest crown prince, new to intrigue." }
+    },
+    {
+      "from": "vol5",
+      "title": { "ja": "亡命した王太子", "en": "Crown prince in exile" },
+      "summary": { "ja": "王位を追われ、自由都市に逃れた。", "en": "Driven from the throne, he fled to the free city." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "edmund", "kind": "biological" },
+    { "type": "child_of", "target": "maria", "kind": "biological" },
+    { "type": "disciple_of", "target": "elsa" },
+    { "type": "friend", "target": "lukas", "from": "vol2" },
+    { "type": "hostile", "target": "leopold", "from": "vol5" },
+    { "type": "engaged", "target": "sigrid", "from": "vol6" }
+  ]
+}

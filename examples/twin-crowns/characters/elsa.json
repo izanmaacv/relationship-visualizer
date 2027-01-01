@@ -1,0 +1,14 @@
+{
+  "id": "elsa",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "エルザ", "en": "Elsa" },
+      "title": { "ja": "宮廷学者", "en": "Court scholar" },
+      "rank": "commoner",
+      "status": "alive",
+      "summary": { "ja": "王家の子どもたちの教師。", "en": "Tutor to the royal children." }
+    }
+  ],
+  "relations": []
+}

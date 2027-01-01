@@ -1,0 +1,19 @@
+{
+  "id": "garm_empire",
+  "category": "nation",
+  "appear_at": "vol1",
+  "color": "#ef4444",
+  "states": [
+    {
+      "name": { "ja": "ガルム帝国", "en": "Garm Empire" },
+      "status": "active",
+      "summary": { "ja": "北の軍事大国。", "en": "A military power in the north." }
+    }
+  ],
+  "belongs_to": [],
+  "members": [
+    { "id": "bjorn", "role": {"ja": "将軍", "en": "General"} },
+    { "id": "konrad", "role": {"ja": "客将", "en": "Guest general"}, "from": "vol4" }
+  ],
+  "relations": [{"type": "hostile", "target": "myrte", "from": "vol3"}]
+}

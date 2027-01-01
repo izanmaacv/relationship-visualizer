@@ -1,0 +1,20 @@
+{
+  "id": "rhoden",
+  "category": "nation",
+  "appear_at": "vol1",
+  "color": "#3b82f6",
+  "states": [
+    {
+      "name": { "ja": "ローデン王国", "en": "Kingdom of Rhoden" },
+      "status": "active",
+      "summary": { "ja": "後継争いに揺れる王国。", "en": "A kingdom shaken by a succession dispute." }
+    }
+  ],
+  "belongs_to": [],
+  "members": [
+    { "id": "konrad", "role": {"ja": "騎士団長", "en": "Knight commander"}, "to": "vol3" },
+    { "id": "nina", "role": {"ja": "近衛騎士", "en": "Royal guard"}, "to": "vol4" },
+    { "id": "elsa", "role": {"ja": "宮廷学者", "en": "Court scholar"} }
+  ],
+  "relations": [{"type": "ally", "target": "myrte"}, {"type": "at_war", "target": "garm_empire", "from": "vol4"}]
+}

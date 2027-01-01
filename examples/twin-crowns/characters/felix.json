@@ -1,0 +1,19 @@
+{
+  "id": "felix",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "フェリックス・ローデン", "en": "Felix Rhoden" },
+      "title": { "ja": "王弟の長男", "en": "Leopold's son" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "父の野心に反発する青年。", "en": "A young man at odds with his father's ambition." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "leopold", "kind": "biological" },
+    { "type": "child_of", "target": "clara", "kind": "biological" },
+    { "type": "spouse", "target": "adele", "from": "vol4" }
+  ]
+}

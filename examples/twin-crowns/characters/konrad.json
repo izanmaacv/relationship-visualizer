@@ -1,0 +1,23 @@
+{
+  "id": "konrad",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "コンラート", "en": "Konrad" },
+      "title": { "ja": "王国騎士団長", "en": "Knight commander" },
+      "rank": "knight",
+      "status": "alive",
+      "summary": { "ja": "国王の信頼が厚い騎士団長。", "en": "A commander trusted by the king." }
+    },
+    {
+      "from": "vol4",
+      "title": { "ja": "帝国の客将", "en": "Imperial guest general" },
+      "summary": { "ja": "王国を捨て、帝国についた。", "en": "He abandoned the kingdom for the Empire." }
+    }
+  ],
+  "relations": [
+    { "type": "serves", "target": "edmund", "to": "vol2", "end_reveal_at": "vol4" },
+    { "type": "serves", "target": "ragnar", "from": "vol3", "reveal_at": "vol4" },
+    { "type": "disciple_of", "target": "otto" }
+  ]
+}

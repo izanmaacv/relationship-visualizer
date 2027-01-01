@@ -1,0 +1,39 @@
+{
+  "id": "rena",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "レナ", "en": "Rena" },
+      "title": { "ja": "薬師見習い", "en": "Apprentice herbalist" },
+      "rank": "commoner",
+      "status": "alive",
+      "summary": { "ja": "下町で薬師の母と暮らす少女。", "en": "A girl living downtown with her herbalist mother." },
+      "external_links": [
+        { "label": { "ja": "作品Wiki", "en": "Series wiki" }, "url": { "ja": "https://example.com/ja/rena", "en": "https://example.com/en/rena" } }
+      ]
+    },
+    {
+      "from": "vol3",
+      "name": { "ja": "レナーテ・ヴァルク", "en": "Renate Valk" },
+      "aliases": { "ja": ["レナ"], "en": ["Rena"] },
+      "title": { "ja": "ヴァルク伯爵家の養女", "en": "Adopted daughter of House Valk" },
+      "rank": "noble",
+      "summary": { "ja": "才能を認められ、伯爵家の養女になった元薬師見習い。", "en": "A former apprentice adopted by the count for her talent." }
+    },
+    {
+      "from": "vol4",
+      "title": { "ja": "ヴァルク家当主", "en": "Head of House Valk" },
+      "summary": { "ja": "養父の死後、ヴァルク家を継いだ。", "en": "She inherited House Valk after her adoptive father died." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "ira", "kind": "biological", "believed_until": "vol5" },
+    { "type": "child_of", "target": "ira", "kind": "foster", "reveal_at": "vol5" },
+    { "type": "child_of", "target": "sylvia", "kind": "biological", "reveal_at": "vol5" },
+    { "type": "child_of", "target": "gilbert", "kind": "adoptive", "from": "vol3" },
+    { "type": "succeeds", "target": "gilbert", "from": "vol4", "label": { "ja": "家督を継承", "en": "Inherited the house" } },
+    { "type": "friend", "target": "kai", "from": "vol1", "to": "vol3" },
+    { "type": "hostile", "target": "kai", "from": "vol4" }
+  ]
+}

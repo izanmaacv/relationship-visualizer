@@ -1,0 +1,17 @@
+{
+  "id": "nils",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "ニルス", "en": "Nils" },
+      "title": { "ja": "ミルテ商会長", "en": "Head of the Myrte Guild" },
+      "rank": "commoner",
+      "status": "alive",
+      "summary": { "ja": "両国に武器を売る商人。", "en": "A merchant selling arms to both sides." }
+    }
+  ],
+  "relations": [
+    { "type": "ally", "target": "theodor", "from": "vol5" },
+    { "type": "ally", "target": "masked", "from": "vol3", "reveal_at": "vol6" }
+  ]
+}

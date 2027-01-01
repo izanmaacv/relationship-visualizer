@@ -1,0 +1,21 @@
+{
+  "id": "myrte",
+  "category": "nation",
+  "appear_at": "vol1",
+  "color": "#10b981",
+  "states": [
+    {
+      "name": { "ja": "自由都市ミルテ", "en": "Free City of Myrte" },
+      "status": "active",
+      "summary": { "ja": "商人が治める中立の都市。", "en": "A neutral city run by merchants." }
+    }
+  ],
+  "belongs_to": [],
+  "members": [
+    { "id": "greta", "role": {"ja": "市民", "en": "Citizen"} },
+    { "id": "lukas", "role": {"ja": "市民", "en": "Citizen"}, "to": "vol1" },
+    { "id": "theodor", "role": {"ja": "亡命者", "en": "Exile"}, "primary": true, "from": "vol5" },
+    { "id": "nina", "role": {"ja": "亡命者の護衛", "en": "Exile's guard"}, "from": "vol5" }
+  ],
+  "relations": []
+}

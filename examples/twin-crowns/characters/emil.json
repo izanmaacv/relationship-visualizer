@@ -1,0 +1,19 @@
+{
+  "id": "emil",
+  "appear_at": "vol6",
+  "birth": { "at": "vol6" },
+  "states": [
+    {
+      "from": "vol6",
+      "name": { "ja": "エミール・ローデン", "en": "Emil Rhoden" },
+      "title": { "ja": "フェリックスの息子", "en": "Felix's son" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "両家の血を引いて生まれた赤子。", "en": "An infant born of both houses." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "felix", "kind": "biological" },
+    { "type": "child_of", "target": "adele", "kind": "biological" }
+  ]
+}

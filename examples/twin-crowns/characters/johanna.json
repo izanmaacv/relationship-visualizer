@@ -1,0 +1,18 @@
+{
+  "id": "johanna",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "ヨハンナ", "en": "Johanna" },
+      "title": { "ja": "公爵夫人", "en": "Duchess" },
+      "rank": "noble",
+      "status": "alive",
+      "summary": { "ja": "公爵家を取り仕切る夫人。", "en": "She runs the duke's household." }
+    },
+    {
+      "from": "vol2",
+      "summary": { "ja": "養子を実の子のように可愛がる。", "en": "She loves her adopted son as her own." }
+    }
+  ],
+  "relations": []
+}

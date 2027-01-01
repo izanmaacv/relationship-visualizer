@@ -1,0 +1,1181 @@
+import { describe, expect, it } from "vitest";
+import { arrowEnd } from "../src/app/style.ts";
+import { assignHomes, containerTree } from "../src/layout/affiliation.ts";
+import { NODE_RADIUS, overlap } from "../src/layout/box.ts";
+import { groupDirections } from "../src/layout/directions.ts";
+import { egoLayout } from "../src/layout/ego.ts";
+import { computeLayout, layoutModes, type LayoutRequest } from "../src/layout/engine.ts";
+import { generationNumbers } from "../src/layout/generations.ts";
+import { arcPoints, clearSpot, curvePoints, freeSpot } from "../src/layout/route.ts";
+import type { LayoutResult, Point } from "../src/layout/types.ts";
+import { relationTypesFor } from "../src/schema/relationTypes.ts";
+import type { Dataset } from "../src/schema/schema.ts";
+import { createTimeScale } from "../src/time/timeScale.ts";
+import { buildExample } from "./helpers.ts";
+import { linesThroughPeople, overlappingLines } from "./treeLines.ts";
+
+const crowns = buildExample("twin-crowns");
+const times = createTimeScale(crowns.meta).points.map((p) => p.value);
+
+function layout(options: Partial<LayoutRequest> & { mode: string }, dataset: Dataset = crowns) {
+  return computeLayout(dataset, { time: 1, spoilerGuard: true, lang: "ja", ...options });
+}
+const at = (result: LayoutResult, id: string) => result.nodes.find((n) => n.id === id)!;
+
+function setLineage(dataset: Dataset, lineage: string[]) {
+  dataset.meta.layout = {
+    ...dataset.meta.layout,
+    network: { ...dataset.meta.layout?.network, lineage },
+  };
+}
+
+function overlapping({ nodes }: LayoutResult): string[] {
+  return nodes.flatMap((a, i) =>
+    nodes.slice(i + 1).flatMap((b) => (overlap(a, b) ? [`${a.key}×${b.key}`] : [])),
+  );
+}
+
+describe.each(layoutModes.map((m) => m.id))("%s: 共通の約束", (mode) => {
+  it.each(["ja", "en"])("どの時点でも、人物の丸と名前が重ならない（%s）", (lang) => {
+    for (const time of times) {
+      for (const spoilerGuard of [true, false]) {
+        expect(overlapping(layout({ mode, time, spoilerGuard, lang, generations: "all" }).layout)).toEqual([]);
+      }
+    }
+  });
+
+  it("どの時点から来ても、同じ時点は同じ配置になる", () => {
+    const first = layout({ mode, time: 3 }).layout;
+    layout({ mode, time: 6 });
+    expect(layout({ mode, time: 3 }).layout).toEqual(first);
+    expect(layout({ mode, time: 3 }, structuredClone(crowns)).layout).toEqual(first);
+  });
+
+  it("まだ見えない人物・関係・グループを結果に含めない", () => {
+    const { layout: result } = layout({ mode, time: 1 });
+    const text = JSON.stringify(result);
+    for (const hidden of ["emil", "sigrid", "bjorn", "masked", "night_owls", "leopold_party"]) {
+      expect(text).not.toContain(hidden);
+    }
+    const secret = layout({ mode, time: 4, focus: "lukas", generations: "all" }).layout;
+    expect(secret.edges.some((e) => e.kind === "biological" && e.source === "lukas")).toBe(false);
+  });
+});
+
+describe("相関図", () => {
+  it("関係の強い人ほど近い", () => {
+    const { layout: result, snapshot } = layout({ mode: "network", time: 4 });
+    const distance = (a: string, b: string) =>
+      Math.hypot(at(result, a).x - at(result, b).x, at(result, a).y - at(result, b).y);
+    const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+    const married = snapshot.relations.filter((r) => r.type === "spouse");
+    const everyone = result.nodes.flatMap((a, i) => result.nodes.slice(i + 1).map((b) => distance(a.id, b.id)));
+    expect(mean(married.map((r) => distance(r.source, r.target)))).toBeLessThan(mean(everyone) * 0.6);
+  });
+
+  it("同じ2人の間の線は重ならない", () => {
+    const { edges } = layout({ mode: "network", time: 5 }).layout;
+    const pair = edges.filter((e) => [e.source, e.target].sort().join() === "leopold,lukas");
+    expect(pair.length).toBeGreaterThan(1);
+    const bends = pair.map((e) => (e.source < e.target ? e.curve : -e.curve));
+    expect(new Set(bends).size).toBe(pair.length);
+  });
+
+  it("時点を1つ動かしても、移動は小さい", () => {
+    const [before, after] = [3, 4].map(
+      (time) => layout({ mode: "network", time, arrangement: "radial" }).layout,
+    );
+    const moved = before!.nodes
+      .filter((n) => at(after!, n.id))
+      .map((n) => Math.hypot(n.x - at(after!, n.id).x, n.y - at(after!, n.id).y));
+    const width = Math.max(...before!.nodes.map((n) => n.x)) - Math.min(...before!.nodes.map((n) => n.x));
+    expect(moved.reduce((a, b) => a + b, 0) / moved.length).toBeLessThan(width * 0.1);
+  });
+});
+
+describe("相関図: 円形", () => {
+  const network = (time: number, options: Partial<LayoutRequest> = {}) =>
+    layout({ mode: "network", time, arrangement: "radial", ...options }).layout;
+  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  const centerOf = (result: LayoutResult, ids: string[]) => ({
+    x: mean(ids.map((id) => at(result, id).x)),
+    y: mean(ids.map((id) => at(result, id).y)),
+  });
+  const turn = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  it("軸の人物を中央に置く。指定がなければ関係の最も多い人にする", () => {
+    for (const time of times) {
+      const result = network(time);
+      expect(result.axis).toEqual(["lukas", "theodor"]);
+      const far = Math.max(...result.nodes.map((n) => Math.hypot(n.x, n.y)));
+      for (const id of result.axis!) expect(Math.hypot(at(result, id).x, at(result, id).y)).toBeLessThan(far * 0.3);
+    }
+    const unset = structuredClone(crowns);
+    delete unset.meta.layout;
+    expect(layout({ mode: "network", time: 1 }, unset).layout.axis).toHaveLength(1);
+  });
+
+  it("同じ所属の人は、グループの方向に集まる", () => {
+    const directions = groupDirections(crowns, "nation");
+    const members = {
+      house_garm: ["ragnar", "sigrid"],
+      house_elster: ["otto", "viktor", "johanna"],
+      house_rhoden: ["helga", "aldric", "leopold", "felix"],
+    };
+    for (const [group, ids] of Object.entries(members)) {
+      const { x, y } = centerOf(network(5), ids);
+      expect(turn(Math.atan2(y, x), directions.get(group)!), group).toBeLessThan(Math.PI / 4);
+    }
+  });
+
+  it("寝返った人は、新しい所属の方向へ移る", () => {
+    const garm = groupDirections(crowns, "nation").get("garm_empire")!;
+    const offset = (time: number) => {
+      const { x, y } = at(network(time), "konrad");
+      return turn(Math.atan2(y, x), garm);
+    };
+    expect(offset(3)).toBeGreaterThan(Math.PI / 2);
+    expect(offset(5)).toBeLessThan(Math.PI / 4);
+  });
+
+  it("移籍する前の所属にも、下位グループと別の方向を割り当てる", () => {
+    const directions = groupDirections(crowns, "nation");
+    const own = directions.get("rhoden")!;
+    for (const id of ["house_rhoden", "house_elster", "crown_party", "leopold_party"]) {
+      expect(turn(own, directions.get(id)!), id).toBeGreaterThan(Math.PI / 12);
+    }
+  });
+
+  it("上位グループの直接の枠は、同盟する下位グループの間に入らない", () => {
+    const directions = groupDirections(crowns, "nation");
+    const between = (id: string) =>
+      [directions.get("house_rhoden")!, directions.get("house_elster")!].map((d) => Math.sign(d - directions.get(id)!));
+    for (const id of ["rhoden", "crown_party", "leopold_party"]) expect(Math.abs(between(id)[0]! + between(id)[1]!), id).toBe(2);
+  });
+
+  it("グループが多くても、方向の計算が終わる", () => {
+    const data = structuredClone(crowns);
+    data.groups = Array.from({ length: 1000 }, (_, i) => ({
+      ...structuredClone(crowns.groups[0]!),
+      id: `n${i}`,
+      category: "nation" as const,
+      belongs_to: [],
+      members: [],
+      relations: i === 1 ? [{ type: "ally" as const, target: "n900" }] : [],
+    }));
+    const began = performance.now();
+    expect(groupDirections(data, "nation").size).toBe(1000);
+    expect(performance.now() - began).toBeLessThan(3000);
+  });
+
+  it("同盟は敵対より近い方向になる", () => {
+    const data = structuredClone(crowns);
+    const group = (id: string, relations: Dataset["groups"][number]["relations"] = []) => ({
+      ...structuredClone(data.groups[0]!),
+      id,
+      category: "nation" as const,
+      belongs_to: [],
+      members: [],
+      relations,
+    });
+    data.groups = [
+      group("a", [{ type: "hostile", target: "b" }, { type: "ally", target: "c" }]),
+      group("b"),
+      group("c"),
+      group("d"),
+    ];
+    const directions = groupDirections(data, "nation");
+    const gap = (a: string, b: string) => turn(directions.get(a)!, directions.get(b)!);
+    expect(gap("a", "b")).toBeCloseTo(Math.PI);
+    expect(gap("a", "c")).toBeCloseTo(Math.PI / 2);
+  });
+
+  it.each(["nation", "house", "faction", "organization"] as const)(
+    "グループ名は人物とも互いとも重ならない（%s）",
+    (directionBy) => {
+      for (const time of times) {
+        const { nodes, directions } = network(time, { directionBy });
+        directions!.forEach((title, i) => {
+          for (const other of [...nodes, ...directions!.slice(i + 1)]) expect(overlap(title, other)).toBeUndefined();
+        });
+      }
+    },
+  );
+
+  it("「なし」にすると、偏りをかけない", () => {
+    const result = network(5, { directionBy: "none" });
+    expect(result.axis).toEqual([]);
+    expect(result.directions).toEqual([]);
+  });
+});
+
+describe("相関図: 四角い枠", () => {
+  const boxes = (time: number, options: Partial<LayoutRequest> = {}) =>
+    layout({ mode: "network", time, arrangement: "boxes", ...options }).layout;
+  type Frame = NonNullable<LayoutResult["frames"]>[number];
+  const frame = (result: LayoutResult, id: string) => result.frames!.find((f) => f.groupId === id)!;
+  const inside = (outer: Frame, x: number, y: number, halfWidth: number, top: number, bottom: number) =>
+    x - halfWidth >= outer.x - outer.halfWidth &&
+    x + halfWidth <= outer.x + outer.halfWidth &&
+    y - top >= outer.y - outer.halfHeight &&
+    y + bottom <= outer.y + outer.halfHeight;
+  const holds = (outer: Frame, f: Frame) => inside(outer, f.x, f.y, f.halfWidth, f.halfHeight, f.halfHeight);
+
+  it.each(["nation", "house", "faction", "organization"] as const)(
+    "枠は入れ子か、離れているかのどちらかで、途中で重ならない（%s）",
+    (directionBy) => {
+      for (const time of times) {
+        const { frames } = boxes(time, { directionBy });
+        frames!.forEach((a, i) => {
+          for (const b of frames!.slice(i + 1)) {
+            const apart =
+              Math.abs(a.x - b.x) >= a.halfWidth + b.halfWidth || Math.abs(a.y - b.y) >= a.halfHeight + b.halfHeight;
+            expect(apart || holds(a, b) || holds(b, a), `${a.groupId}×${b.groupId}`).toBe(true);
+          }
+        });
+      }
+    },
+  );
+
+  it("人物を所属する枠に入れ、寝返った人は新しい枠へ移す", () => {
+    const within = (time: number, group: string, person: string) => {
+      const result = boxes(time);
+      const { x, y, box } = at(result, person);
+      return inside(frame(result, group), x, y, box.halfWidth, box.top, box.bottom);
+    };
+    expect(within(3, "rhoden", "konrad")).toBe(true);
+    expect(within(3, "garm_empire", "konrad")).toBe(false);
+    expect(within(5, "garm_empire", "konrad")).toBe(true);
+    expect(within(5, "house_rhoden", "leopold")).toBe(true);
+    expect(holds(frame(boxes(5), "rhoden"), frame(boxes(5), "house_rhoden"))).toBe(true);
+  });
+
+  it("時点を動かしても、枠同士の上下左右の並びが変わらない", () => {
+    const side = (result: LayoutResult, a: string, b: string) => {
+      const [f, g] = [frame(result, a), frame(result, b)];
+      return Math.abs(f.y - g.y) >= f.halfHeight + g.halfHeight ? Math.sign(f.y - g.y) : 2 * Math.sign(f.x - g.x);
+    };
+    const pairs = [["rhoden", "garm_empire"], ["rhoden", "myrte"], ["house_rhoden", "house_elster"], ["house_rhoden", "crown_party"]];
+    for (const [a, b] of pairs) {
+      expect(new Set(times.map((time) => side(boxes(time), a!, b!))).size, `${a}×${b}`).toBe(1);
+    }
+  });
+
+  it("新しい陣営が登場しても、前からある枠は同じ段に残る", () => {
+    const tower = buildExample("ash-tower");
+    const side = (time: number) => {
+      const result = layout({ mode: "network", time }, tower).layout;
+      const royalist = frame(result, "royalist");
+      const ira = at(result, "ira");
+      return Math.abs(ira.y - royalist.y) < royalist.halfHeight ? "同じ段" : Math.sign(ira.y - royalist.y);
+    };
+    expect(new Set([1, 2, 3, 4, 5].map(side)).size).toBe(1);
+  });
+
+  it("same_group_pull と center_pull が席に効く", () => {
+    const ids = crowns.characters.filter((c) => c.appear_at === "vol1").map((c) => c.id).sort().slice(0, 12);
+    const [first, last] = [ids[0]!, ids.at(-1)!];
+    const group = (id: string, category: "nation" | "organization", members: string[]) => ({
+      ...structuredClone(crowns.groups[0]!),
+      id,
+      category,
+      appear_at: "vol1",
+      belongs_to: [],
+      relations: [],
+      members: members.map((m) => ({ id: m })),
+    });
+    const tuned = (network: object) => {
+      const data = structuredClone(crowns);
+      data.meta.layout = { network: { axis: [], ...network } };
+      data.characters = data.characters.filter((c) => ids.includes(c.id));
+      data.groups = [group("land", "nation", ids), group("club", "organization", [first, last])];
+      data.relations = [{ id: "r", type: "friend", source: ids[0]!, target: ids[1]! }];
+      return layout({ mode: "network", time: 1 }, data).layout;
+    };
+    const gap = (result: LayoutResult) =>
+      Math.hypot(at(result, first).x - at(result, last).x, at(result, first).y - at(result, last).y);
+    expect(gap(tuned({ same_group_pull: 10 }))).toBeLessThan(gap(tuned({ same_group_pull: 0 })));
+    const fromCenter = (result: LayoutResult) =>
+      [ids[0]!, ids[1]!].reduce((sum, id) => sum + Math.hypot(at(result, id).x, at(result, id).y), 0);
+    expect(fromCenter(tuned({ center_pull: 10, same_group_pull: 0 }))).toBeLessThan(
+      fromCenter(tuned({ center_pull: 0, same_group_pull: 0 })),
+    );
+  });
+
+  it("線を曲げて、ほかの人物を通る線を減らす", () => {
+    const { nodes, edges } = boxes(5);
+    const byKey = new Map(nodes.map((n) => [n.key, n]));
+    const crossing = (bend: (e: (typeof edges)[number]) => number) =>
+      edges.filter((e) => {
+        const [a, b] = [byKey.get(e.source)!, byKey.get(e.target)!];
+        return curvePoints(a, b, bend(e)).some((p) =>
+          nodes.some((n) => n !== a && n !== b && Math.hypot(n.x - p.x, n.y - p.y) < NODE_RADIUS),
+        );
+      }).length;
+    expect(crossing(() => 0)).toBeGreaterThan(3);
+    expect(crossing((e) => e.curve)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("相関図: 世代順", () => {
+  const generations = (time: number, dataset: Dataset = crowns) =>
+    layout({ mode: "network", time, arrangement: "generations" }, dataset);
+  const inside = (f: NonNullable<LayoutResult["frames"]>[number], n: LayoutResult["nodes"][number]) =>
+    n.x - n.box.halfWidth >= f.x - f.halfWidth &&
+    n.x + n.box.halfWidth <= f.x + f.halfWidth &&
+    n.y - n.box.top >= f.y - f.halfHeight &&
+    n.y + n.box.bottom <= f.y + f.halfHeight;
+  const holds = (
+    outer: NonNullable<LayoutResult["frames"]>[number],
+    inner: NonNullable<LayoutResult["frames"]>[number],
+  ) =>
+    inner.x - inner.halfWidth >= outer.x - outer.halfWidth &&
+    inner.x + inner.halfWidth <= outer.x + outer.halfWidth &&
+    inner.y - inner.halfHeight >= outer.y - outer.halfHeight &&
+    inner.y + inner.halfHeight <= outer.y + outer.halfHeight;
+
+  it("親子を上下に置き、夫婦を同じ段に置いて家系図の線を引く", () => {
+    for (const time of times) {
+      const { snapshot, layout: result } = generations(time);
+      const nodes = new Map(result.nodes.map((node) => [node.id, node]));
+      for (const edge of result.edges.filter((e) => e.type === "child_of")) {
+        expect(edge.path, edge.key).toBeDefined();
+        expect(nodes.get(edge.target)!.y, edge.key).toBeLessThan(nodes.get(edge.source)!.y);
+      }
+      for (const relation of snapshot.relations.filter((r) => r.type === "spouse")) {
+        if (!nodes.has(relation.source) || !nodes.has(relation.target)) continue;
+        expect(nodes.get(relation.source)!.y, relation.id).toBe(nodes.get(relation.target)!.y);
+      }
+      expect(overlapping(result)).toEqual([]);
+    }
+  });
+
+  it("人物をホームの枠に入れ、入れ子の枠を含める", () => {
+    for (const time of times) {
+      const { snapshot, layout: result } = generations(time);
+      const homes = assignHomes(snapshot.groups, "nation", containerTree(snapshot.groups, "nation"));
+      for (const [person, home] of homes) {
+        const node = result.nodes.find((candidate) => candidate.id === person)!;
+        const f = result.frames?.find((candidate) => candidate.groupId === home);
+        expect(f, `${person} → ${home}`).toBeDefined();
+        expect(inside(f!, node), `${person} → ${home}`).toBe(true);
+      }
+      for (const group of snapshot.groups) {
+        const inner = result.frames?.find((candidate) => candidate.groupId === group.id);
+        if (!inner) continue;
+        for (const parent of group.parents) {
+          const outer = result.frames?.find((candidate) => candidate.groupId === parent);
+          if (outer) expect(holds(outer, inner), `${parent} contains ${group.id}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("所属期間が終わった人を最後のホームの枠に残す", () => {
+    const data = structuredClone(crowns);
+    data.groups.find((group) => group.id === "garm_empire")!.members.find((member) => member.id === "konrad")!.to =
+      "vol5";
+    const { snapshot, layout: result } = generations(times.at(-1)!, data);
+    const current = assignHomes(snapshot.groups, "nation", containerTree(snapshot.groups, "nation"));
+    const node = at(result, "konrad");
+    const home = result.frames!.find((f) => f.groupId === "garm_empire")!;
+    expect(current.has("konrad")).toBe(false);
+    expect(inside(home, node)).toBe(true);
+  });
+
+  it("まだ公開されていない所属を枠に反映しない", () => {
+    const { layout: result } = layout({
+      mode: "network",
+      time: 3,
+      directionBy: "faction",
+      arrangement: "generations",
+    });
+    const frame = result.frames?.find((candidate) => candidate.groupId === "night_owls");
+    for (const id of ["otto", "nils"]) {
+      expect(frame && inside(frame, at(result, id))).toBe(false);
+    }
+  });
+
+  it("選択した陣営と別カテゴリの後発所属にホームを奪われない", () => {
+    const data = structuredClone(crowns);
+    const group = (id: string, category: "nation" | "organization", to: string) => ({
+      ...structuredClone(crowns.groups[0]!),
+      id,
+      category,
+      appear_at: "vol1",
+      belongs_to: [],
+      relations: [],
+      members: [{ id: "sigrid", to }],
+    });
+    data.characters = data.characters.filter((person) => ["ragnar", "sigrid", "otto"].includes(person.id));
+    data.groups = [group("former_nation", "nation", "vol2"), group("later_org", "organization", "vol4")];
+    data.relations = [{ id: "parent", type: "child_of", source: "sigrid", target: "ragnar" }];
+
+    const { layout: result } = layout({
+      mode: "network",
+      time: 6,
+      directionBy: "nation",
+      arrangement: "generations",
+    }, data);
+    const nation = result.frames!.find((frame) => frame.groupId === "former_nation")!;
+    expect(inside(nation, at(result, "sigrid"))).toBe(true);
+  });
+
+  it("段の異なる兄弟線をそれぞれ自分の段の上で束ねる", () => {
+    const data = structuredClone(crowns);
+    data.characters = data.characters.filter((person) => ["ragnar", "otto", "sigrid", "aldric", "felix", "helga"].includes(person.id));
+    data.groups = [];
+    data.relations = [
+      { id: "sigrid-parent", type: "child_of", source: "sigrid", target: "ragnar" },
+      { id: "aldric-parent", type: "child_of", source: "aldric", target: "otto" },
+      { id: "felix-parent", type: "child_of", source: "felix", target: "sigrid" },
+      { id: "helga-parent", type: "child_of", source: "helga", target: "aldric" },
+      { id: "siblings-first-row", type: "sibling", source: "sigrid", target: "aldric" },
+      { id: "siblings-second-row", type: "sibling", source: "felix", target: "helga" },
+    ];
+    const { layout: result } = generations(6, data);
+    const nodes = new Map(result.nodes.map((node) => [node.id, node]));
+    const siblings = result.edges.filter((edge) => edge.type === "sibling");
+    expect(siblings).toHaveLength(2);
+    expect(new Set(siblings.map((edge) => nodes.get(edge.source)!.y)).size).toBe(2);
+
+    for (const edge of siblings) {
+      const row = nodes.get(edge.source)!.y;
+      const previousRow = Math.max(...result.nodes.map((node) => node.y).filter((y) => y < row));
+      const horizontal = edge.path!.find(
+        (point, index) => index > 0 && point.x !== edge.path![index - 1]!.x && point.y === edge.path![index - 1]!.y,
+      )!;
+      expect(horizontal.y).toBeGreaterThan(previousRow);
+      expect(horizontal.y).toBeLessThan(row);
+    }
+  });
+
+  it("同じ段の左右順を時点間で保つ", () => {
+    const rows = generationNumbers(crowns);
+    const results = times.map((time) => generations(time).layout);
+    const pair = ["aldric", "helga"] as const;
+    expect(rows.get(pair[0])).toBe(rows.get(pair[1]));
+    const sides = results.map((result) => Math.sign(at(result, pair[0]).x - at(result, pair[1]).x));
+    expect(sides.every((side) => side !== 0)).toBe(true);
+    expect(new Set(sides).size).toBe(1);
+  });
+
+  it("夫婦のパスを、時点をまたいで夫婦の丸につなぐ", () => {
+    const synthetic = structuredClone(crowns);
+    synthetic.characters = synthetic.characters.filter((person) => ["ragnar", "sigrid", "otto"].includes(person.id));
+    synthetic.groups = [];
+    synthetic.relations = [
+      { id: "lineage", type: "child_of", kind: "biological", source: "sigrid", target: "ragnar" },
+      { id: "marriage", type: "spouse", source: "sigrid", target: "otto" },
+    ];
+    for (const dataset of [crowns, synthetic]) {
+      for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
+        const result = generations(time, dataset).layout;
+        const nodes = new Map(result.nodes.map((node) => [node.key, node]));
+        for (const edge of result.edges.filter((candidate) => candidate.type === "spouse" && candidate.path)) {
+          const source = nodes.get(edge.source)!;
+          const target = nodes.get(edge.target)!;
+          const first = edge.path![0]!;
+          const last = edge.path!.at(-1)!;
+          const forward = Math.max(Math.hypot(first.x - source.x, first.y - source.y), Math.hypot(last.x - target.x, last.y - target.y));
+          const reverse = Math.max(Math.hypot(first.x - target.x, first.y - target.y), Math.hypot(last.x - source.x, last.y - source.y));
+          expect(Math.min(forward, reverse), edge.key).toBeLessThanOrEqual(NODE_RADIUS + 2);
+        }
+      }
+    }
+  });
+
+  it("lineageを省略した配置はchild_ofだけを指定した配置と同じ", () => {
+    const explicit = structuredClone(crowns);
+    setLineage(explicit, ["child_of"]);
+    expect(layout({ mode: "network", time: 5, arrangement: "generations" }, explicit).layout).toEqual(
+      layout({ mode: "network", time: 5, arrangement: "generations" }).layout,
+    );
+  });
+
+  it("succeedsを系譜に加えると先代より後継者を下に置き、3D経路にも奥行きを付ける", () => {
+    const makeDataset = () => {
+      const synthetic = structuredClone(crowns);
+      synthetic.characters = synthetic.characters.filter((person) => ["ragnar", "otto"].includes(person.id));
+      synthetic.groups = [];
+      synthetic.relations = [{ id: "succession", type: "succeeds", source: "otto", target: "ragnar" }];
+      return synthetic;
+    };
+    const withoutLineage = layout(
+      { mode: "network", time: 1, arrangement: "generations" },
+      makeDataset(),
+    ).layout;
+    expect(withoutLineage.edges.find((edge) => edge.type === "succeeds")!.path).toBeUndefined();
+
+    const synthetic = makeDataset();
+    setLineage(synthetic, ["child_of", "succeeds"]);
+    const result = layout({ mode: "network", time: 1, arrangement: "generations" }, synthetic).layout;
+    expect(at(result, "ragnar").y).toBeLessThan(at(result, "otto").y);
+    expect(result.edges.find((edge) => edge.type === "succeeds")!.path).toBeDefined();
+
+    const spatial = layout({ mode: "network", time: 1, dimensions: 3, arrangement: "generations" }, synthetic).layout;
+    const path = spatial.edges.find((edge) => edge.type === "succeeds")!.path!;
+    expect(path.every((point) => typeof point.z === "number")).toBe(true);
+  });
+
+  it("disciple_ofを系譜にすると師弟4人を順に並べる", () => {
+    const synthetic = structuredClone(crowns);
+    const chain = ["ragnar", "otto", "sigrid", "felix"];
+    synthetic.characters = synthetic.characters.filter((person) => chain.includes(person.id));
+    synthetic.groups = [];
+    synthetic.relations = chain.slice(1).map((disciple, index) => ({
+      id: `disciple-${index}`,
+      type: "disciple_of",
+      source: disciple,
+      target: chain[index]!,
+    }));
+    setLineage(synthetic, ["disciple_of"]);
+    const result = layout({ mode: "network", time: times.at(-1)!, arrangement: "generations" }, synthetic).layout;
+    const rows = chain.map((id) => at(result, id).y);
+    expect(rows.every((row, index) => index === 0 || rows[index - 1]! < row)).toBe(true);
+  });
+
+  it("custom lineageのupper targetを上段に置き、矢印をsource側へ向ける", () => {
+    const synthetic = structuredClone(crowns);
+    synthetic.characters = synthetic.characters.filter((person) => ["ragnar", "otto"].includes(person.id));
+    synthetic.groups = [];
+    synthetic.relations = [{ id: "heir", type: "x_heir", source: "otto", target: "ragnar" }];
+    synthetic.meta.custom_relation_types = [
+      {
+        id: "x_heir",
+        label: { ja: "後継", en: "Heir" },
+        category: "political",
+        directed: true,
+        upper: "target",
+        style: { color: "#123456", line: "solid" },
+        strength: 5,
+      },
+    ];
+    setLineage(synthetic, ["x_heir"]);
+    const result = layout({ mode: "network", time: 1, arrangement: "generations" }, synthetic).layout;
+    expect(at(result, "ragnar").y).toBeLessThan(at(result, "otto").y);
+    expect(arrowEnd(relationTypesFor(synthetic.meta).x_heir!)).toBe("start");
+  });
+
+  it("3Dでも世代順を使い、child_ofのないデータだけ四角い枠へフォールバックする", () => {
+    const generation3d = layout({ mode: "network", time: 5, dimensions: 3, arrangement: "generations" }).layout;
+    const boxes3d = layout({ mode: "network", time: 5, dimensions: 3, arrangement: "boxes" }).layout;
+    expect(generation3d.edges.filter((edge) => edge.type === "child_of").every((edge) => edge.path)).toBe(true);
+    expect(generation3d.nodes.map((node) => [node.id, node.x, node.y])).not.toEqual(
+      boxes3d.nodes.map((node) => [node.id, node.x, node.y]),
+    );
+    const withoutParents = structuredClone(crowns);
+    withoutParents.relations = withoutParents.relations.filter((relation) => relation.type !== "child_of");
+    expect(
+      layout({ mode: "network", time: 5, dimensions: 3, arrangement: "generations" }, withoutParents).layout,
+    ).toEqual(layout({ mode: "network", time: 5, dimensions: 3, arrangement: "boxes" }, withoutParents).layout);
+    expect(
+      layout({ mode: "network", time: 5, arrangement: "generations" }, withoutParents).layout,
+    ).toEqual(layout({ mode: "network", time: 5, arrangement: "boxes" }, withoutParents).layout);
+    expect(buildExample("ash-tower").relations.some((relation) => relation.type === "child_of")).toBe(true);
+  });
+
+  it("親を共有する兄弟も3D世代順の選択画面に表示する", () => {
+    const { layout: result } = layout({ mode: "network", time: 1, dimensions: 3, arrangement: "generations" });
+    const sibling = (edge: LayoutResult["edges"][number]) =>
+      edge.type === "sibling" && [edge.source, edge.target].includes("clara") && [edge.source, edge.target].includes("viktor");
+    expect(result.edges.some(sibling)).toBe(false);
+    expect(egoLayout(result, "clara", relationTypesFor(crowns.meta))!.nodes.map((node) => node.id)).toContain("viktor");
+  });
+
+  it("同じ親から伸びる子のパスは、奥行きを親の位置で共有する", () => {
+    const synthetic = structuredClone(crowns);
+    synthetic.characters = synthetic.characters.filter((person) => ["otto", "clara", "viktor"].includes(person.id));
+    synthetic.relations = synthetic.relations.filter(
+      (relation) =>
+        relation.type === "child_of" &&
+        relation.target === "otto" &&
+        ["clara", "viktor"].includes(relation.source),
+    );
+    synthetic.groups = synthetic.groups.filter((group) => ["rhoden", "house_elster", "house_rhoden"].includes(group.id));
+    synthetic.groups.find((group) => group.id === "rhoden")!.members = [];
+    synthetic.groups.find((group) => group.id === "house_elster")!.members = [{ id: "otto" }, { id: "viktor" }];
+    synthetic.groups.find((group) => group.id === "house_rhoden")!.members = [{ id: "clara" }];
+    const { layout: result } = layout(
+      { mode: "network", time: 1, dimensions: 3, arrangement: "generations" },
+      synthetic,
+    );
+    const parent = at(result, "otto");
+    const paths = result.edges.filter((edge) => edge.type === "child_of" && edge.target === "otto");
+    expect(paths).toHaveLength(2);
+    expect(new Set(paths.map((edge) => at(result, edge.source).z)).size).toBe(2);
+
+    for (const edge of paths) {
+      const child = at(result, edge.source);
+      const first = edge.path![0]!;
+      const parentDistance = Math.hypot(first.x - parent.x, first.y - parent.y);
+      const childDistance = Math.hypot(first.x - child.x, first.y - child.y);
+      const start = parentDistance <= childDistance ? parent : child;
+      const end = parentDistance <= childDistance ? child : parent;
+      expect(start.id).toBe("otto");
+      expect(edge.path!.slice(0, -1).every((point) => Math.abs(point.z! - start.z!) < 1e-8)).toBe(true);
+      expect(edge.path!.at(-1)!.z).toBeCloseTo(end.z!);
+    }
+  });
+
+  it("上位グループの直接メンバーにも、その葉ブロックの奥行きを付ける", () => {
+    const synthetic = structuredClone(crowns);
+    const members = ["otto", "viktor", "johanna", "adele", "felix", "clara", "theodor", "sophie", "leopold"];
+    synthetic.characters = synthetic.characters.filter((person) => members.includes(person.id));
+    delete synthetic.meta.layout;
+    synthetic.relations = [
+      { id: "lineage", type: "child_of", kind: "biological", source: "viktor", target: "otto" },
+    ];
+    const group = (
+      id: string,
+      parent: string | undefined,
+      people: string[],
+    ): Dataset["groups"][number] => ({
+      id,
+      category: id === "realm" ? "nation" : "house",
+      appear_at: "vol1",
+      color: "#123456",
+      states: [{ name: { ja: id, en: id }, status: "active" }],
+      belongs_to: parent ? [{ id: parent }] : [],
+      members: people.map((person) => ({ id: person })),
+      relations: [],
+    });
+    synthetic.groups = [
+      group("realm", undefined, []),
+      group("other1", "realm", ["otto", "viktor"]),
+      group("other2", "realm", ["johanna"]),
+      group("other3", "realm", ["adele"]),
+      group("other4", "realm", ["felix"]),
+      group("upper", "realm", ["clara"]),
+      group("sub1", "upper", ["theodor"]),
+      group("sub2", "upper", ["sophie"]),
+      group("sub3", "upper", ["leopold"]),
+    ];
+    const { layout: result } = layout(
+      { mode: "network", time: 1, dimensions: 3, arrangement: "generations" },
+      synthetic,
+    );
+    const frame = result.frames!.find((candidate) => candidate.groupId === "upper")!;
+    const direct = at(result, "clara");
+    expect(frame.z! + frame.halfDepth!).toBeLessThan(0);
+    expect(Math.abs(direct.z! - frame.z!)).toBeLessThanOrEqual(frame.halfDepth!);
+  });
+});
+
+describe("家系図", () => {
+  it("線に関係の強さが付き、関係に書いた値を優先する", () => {
+    const dataset = structuredClone(crowns);
+    const marriage = dataset.relations.find((r) => r.type === "spouse" && [r.source, r.target].includes("edmund"))!;
+    marriage.strength = 3;
+    const { edges } = layout({ mode: "tree", time: 1, focus: "edmund" }, dataset).layout;
+    expect(edges.find((e) => e.key.startsWith(`${marriage.id}@`))!.strength).toBe(3);
+    expect(edges.filter((e) => e.type === "child_of").every((e) => e.strength! > 0)).toBe(true);
+  });
+
+  const everyFocus = (check: (result: LayoutResult, id: string) => void, dataset = crowns) => {
+    for (const time of times) {
+      for (const { id } of crowns.characters) {
+        check(layout({ mode: "tree", time, focus: id, generations: "all" }, dataset).layout, id);
+      }
+    }
+  };
+
+  it("違う親子の線が重ならず、人物や名前も横切らない", () => {
+    everyFocus((result, id) => {
+      expect(overlappingLines(result), id).toEqual([]);
+      expect(linesThroughPeople(result), id).toEqual([]);
+    });
+  });
+
+  it("養子・里子・再婚・世代をまたぐ親子が増えても、線が重ならない", () => {
+    const tangled = structuredClone(crowns);
+    const link = (type: string, source: string, target: string, kind?: string) =>
+      tangled.relations.push({ id: `extra:${tangled.relations.length}`, type, kind, source, target });
+    link("child_of", "felix", "viktor", "adoptive");
+    link("child_of", "felix", "johanna", "adoptive");
+    link("child_of", "felix", "otto", "foster");
+    link("child_of", "theodor", "aldric", "foster");
+    link("child_of", "sophie", "leopold", "step");
+    link("child_of", "sophie", "clara", "adoptive");
+    link("child_of", "lukas", "aldric", "step");
+    link("spouse", "leopold", "maria");
+    link("spouse", "leopold", "greta");
+    everyFocus((result, id) => {
+      expect(overlappingLines(result), id).toEqual([]);
+      expect(linesThroughPeople(result), id).toEqual([]);
+    }, tangled);
+  });
+
+  it("誰を中心にしても、親が子より上で、重ならない", () => {
+    everyFocus((result, id) => {
+      const byKey = new Map(result.nodes.map((n) => [n.key, n]));
+      for (const e of result.edges.filter((edge) => edge.type === "child_of")) {
+        expect(byKey.get(e.target)!.y, `${id}: ${e.key}`).toBeLessThan(byKey.get(e.source)!.y);
+      }
+      expect(overlapping(result), id).toEqual([]);
+      expect(new Set(result.nodes.map((n) => n.key)).size).toBe(result.nodes.length);
+    });
+  });
+
+  it("夫婦の間に、その夫婦の別の配偶者以外の人が入らない", () => {
+    everyFocus((result) => {
+      const byKey = new Map(result.nodes.map((n) => [n.key, n]));
+      const spouses = result.edges.filter((e) => e.type === "spouse");
+      for (const e of spouses) {
+        const [a, b] = [byKey.get(e.source)!, byKey.get(e.target)!];
+        expect(a.y).toBe(b.y);
+        const between = result.nodes.filter(
+          (n) => n.y === a.y && n.x > Math.min(a.x, b.x) && n.x < Math.max(a.x, b.x),
+        );
+        for (const n of between) {
+          expect(spouses.some((s) => [s.source, s.target].includes(n.key))).toBe(true);
+        }
+      }
+    });
+  });
+
+  it("全世代で、先祖と子孫が最後まで出る", () => {
+    const { nodes } = layout({ mode: "tree", time: 6, focus: "emil", generations: "all" }).layout;
+    const ids = new Set(nodes.map((n) => n.id));
+    for (const id of ["felix", "adele", "leopold", "clara", "viktor", "johanna", "aldric", "helga", "otto"]) {
+      expect(ids).toContain(id);
+    }
+    const down = layout({ mode: "tree", time: 6, focus: "aldric", generations: "all" }).layout;
+    for (const id of ["edmund", "leopold", "theodor", "sophie", "felix", "lukas", "emil"]) {
+      expect(at(down, id)).toBeDefined();
+    }
+  });
+
+  it("世代数を絞れる。初期値は前後2世代", () => {
+    const rows = (generations?: number) =>
+      new Set(layout({ mode: "tree", time: 6, focus: "emil", generations }).layout.nodes.map((n) => n.y)).size;
+    expect(rows(1)).toBe(2);
+    expect(rows()).toBe(3);
+    expect(rows(3)).toBe(4);
+  });
+
+  it("親戚同士の結婚で2か所に出る人に印を付ける", () => {
+    const { nodes } = layout({ mode: "tree", time: 6, focus: "emil", generations: "all" }).layout;
+    const otto = nodes.filter((n) => n.id === "otto");
+    expect(otto).toHaveLength(2);
+    expect(otto.every((n) => n.duplicate)).toBe(true);
+  });
+
+  it("再婚した人の両隣に、婚姻の早い順で配偶者を置く", () => {
+    const { layout: result } = layout({ mode: "tree", time: 1, focus: "edmund" });
+    expect(at(result, "maria").x).toBeLessThan(at(result, "edmund").x);
+    expect(at(result, "edmund").x).toBeLessThan(at(result, "iselda").x);
+    expect(at(result, "theodor").x).toBeLessThan(at(result, "sophie").x);
+  });
+
+  function palaceOf(emperor: string) {
+    const palace = structuredClone(crowns);
+    const person = (id: string) =>
+      palace.characters.push({ ...structuredClone(crowns.characters[0]!), id, birth: undefined });
+    person("emperor");
+    for (let i = 0; i < 10; i++) {
+      person(`consort${i}`);
+      person(`heir${i}`);
+      const link = (type: string, source: string, target: string, kind?: string) =>
+        palace.relations.push({ id: `${type}:${source}:${target}`, type, kind, source, target });
+      link("spouse", `consort${i}`, "emperor");
+      link("child_of", `heir${i}`, "emperor", "biological");
+      link("child_of", `heir${i}`, `consort${i}`, "biological");
+    }
+    palace.characters.find((c) => c.id === "emperor")!.states[0]!.name = { ja: emperor };
+    return palace;
+  }
+
+  it("配偶者が10人いて、それぞれに子がいても、線が重ならない", () => {
+    const palace = palaceOf("アルドリック・ローデン");
+    for (const focus of ["emperor", "heir0", "heir9"]) {
+      const { layout: result } = layout({ mode: "tree", time: 1, focus }, palace);
+      expect(result.nodes.length).toBeGreaterThan(2);
+      expect(overlappingLines(result), focus).toEqual([]);
+      expect(linesThroughPeople(result), focus).toEqual([]);
+    }
+  });
+
+  it("名前の短い親から多くの線が出ても、線は親の表示枠の内側から始まる", () => {
+    const { layout: result } = layout({ mode: "tree", time: 1, focus: "emperor" }, palaceOf("王"));
+    const emperor = result.nodes.find((n) => n.key === "emperor")!;
+    const below = result.edges
+      .filter((e) => e.type === "child_of" && e.target === "emperor")
+      .map((e) => e.path![0]!)
+      .filter((start) => start.y > emperor.y);
+    expect(below.length).toBeGreaterThan(5);
+    for (const { x } of below) expect(Math.abs(x - emperor.x)).toBeLessThanOrEqual(emperor.box.halfWidth);
+  });
+
+  it("養子は養親の下に置き、実の親とも線で結ぶ", () => {
+    const { layout: result } = layout({ mode: "tree", time: 5, focus: "otto", generations: "all" });
+    const lukas = result.edges.filter((e) => e.source === "lukas").map((e) => `${e.kind}:${e.target}`);
+    expect(lukas.sort()).toEqual(["adoptive:johanna", "adoptive:viktor", "biological:leopold"]);
+    expect(result.nodes.filter((n) => n.id === "lukas")).toHaveLength(1);
+  });
+
+  it("5人の見本: 養女・実母・育ての母が揃う", () => {
+    const { layout: result } = layout(
+      { mode: "tree", time: 5, focus: "rena" },
+      buildExample("ash-tower"),
+    );
+    expect(result.edges.filter((e) => e.type === "child_of").map((e) => e.kind).sort()).toEqual([
+      "adoptive",
+      "biological",
+      "foster",
+    ]);
+  });
+
+  it.each(["foster", "step"] as const)("実の親や養親がいる子も、%s の親を中心にすると出る", (kind) => {
+    const tower = buildExample("ash-tower");
+    tower.relations.find((r) => r.kind === "foster")!.kind = kind;
+    const { layout: result } = layout({ mode: "tree", time: 5, focus: "ira" }, tower);
+    expect(at(result, "rena").y).toBeGreaterThan(at(result, "ira").y);
+    expect(result.edges).toContainEqual(expect.objectContaining({ kind, source: "rena", target: "ira" }));
+  });
+
+  it("親子が循環するデータでも停止する", () => {
+    const looped = structuredClone(crowns);
+    looped.relations.push(
+      { id: "loop:0", type: "child_of", kind: "adoptive", source: "aldric", target: "emil" },
+      { id: "loop:1", type: "child_of", kind: "adoptive", source: "helga", target: "sophie" },
+    );
+    for (const { id } of looped.characters) {
+      const result = layout({ mode: "tree", time: 6, focus: id, generations: "all" }, looped).layout;
+      expect(result.nodes.length).toBeLessThan(200);
+    }
+  });
+});
+
+describe("勢力図", () => {
+  const regionOf = (result: LayoutResult, id: string) => {
+    const node = at(result, id);
+    return result.regions
+      .filter((r) => Math.hypot(r.x - node.x, r.y - node.y) < r.radius)
+      .map((r) => r.groupId);
+  };
+
+  it.each(["nation", "house", "faction", "organization"] as const)("%s別で、外側の囲みが重ならない", (groupBy) => {
+    for (const time of times) {
+      const { regions } = layout({ mode: "faction", time, groupBy }).layout;
+      const tops = regions.filter((r) => r.depth === 0);
+      tops.forEach((a, i) => {
+        for (const b of tops.slice(i + 1)) {
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius);
+        }
+      });
+    }
+  });
+
+  it("寝返った人が新しい陣営の囲みへ移る", () => {
+    const konrad = (time: number) => regionOf(layout({ mode: "faction", time }).layout, "konrad");
+    expect(konrad(3)).toEqual(["rhoden"]);
+    expect(konrad(4)).toEqual(["garm_empire"]);
+  });
+
+  it("下位グループを上位グループの囲みの中に置く", () => {
+    const { layout: result } = layout({ mode: "faction", time: 1 });
+    expect(regionOf(result, "viktor")).toEqual(["rhoden", "house_elster"]);
+  });
+
+  it("primary を主な所属にし、直接の所属を優先する", () => {
+    const { layout: result } = layout({ mode: "faction", time: 5 });
+    expect(regionOf(result, "clara")).toEqual(["rhoden", "house_rhoden"]);
+    expect(regionOf(result, "theodor")).toEqual(["myrte"]);
+  });
+
+  it("同盟の陣営は近く、交戦中の陣営は遠い", () => {
+    const { regions } = layout({ mode: "faction", time: 4 }).layout;
+    const gap = (x: string, y: string) => {
+      const [a, b] = [x, y].map((id) => regions.find((r) => r.groupId === id)!) as [
+        (typeof regions)[0],
+        (typeof regions)[0],
+      ];
+      return Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
+    };
+    expect(gap("rhoden", "myrte")).toBeLessThan(gap("rhoden", "garm_empire"));
+  });
+});
+
+describe("3D", () => {
+  const spatial = (options: Partial<LayoutRequest> & { mode: string }, dataset?: Dataset) =>
+    layout({ ...options, dimensions: 3 }, dataset);
+  const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z! - b.z!);
+  const views: (Partial<LayoutRequest> & { mode: string })[] = [
+    { mode: "network", arrangement: "boxes" },
+    { mode: "network", arrangement: "radial" },
+    { mode: "network", arrangement: "generations" },
+    { mode: "network", directionBy: "none" },
+    { mode: "faction" },
+  ];
+  const inside = (frame: NonNullable<LayoutResult["frames"]>[number], node: LayoutResult["nodes"][number]) =>
+    node.x - node.box.halfWidth >= frame.x - frame.halfWidth &&
+    node.x + node.box.halfWidth <= frame.x + frame.halfWidth &&
+    node.y - node.box.top >= frame.y - frame.halfHeight &&
+    node.y + node.box.bottom <= frame.y + frame.halfHeight;
+
+  it("相関図と勢力図だけが対応する", () => {
+    expect(layoutModes.filter((m) => m.spatial).map((m) => m.id)).toEqual(["network", "faction"]);
+  });
+
+  it.each(views)("%o: 人物の丸が重ならず、奥行きがあり、同じ時点なら同じ配置になる", (view) => {
+    for (const time of times) {
+      const { nodes } = spatial({ ...view, time }).layout;
+      nodes.forEach((a, i) => {
+        for (const b of nodes.slice(i + 1)) expect(apart(a, b)).toBeGreaterThan(2 * NODE_RADIUS);
+      });
+    }
+    const first = spatial({ ...view, time: 3 }).layout;
+    expect(new Set(first.nodes.map((n) => Math.round(n.z!))).size).toBeGreaterThan(1);
+    expect(spatial({ ...view, time: 3 }, structuredClone(crowns)).layout).toEqual(first);
+  });
+
+  it("2Dの結果には奥行きを含めない", () => {
+    for (const view of views) expect(layout(view).layout.nodes.every((n) => !("z" in n))).toBe(true);
+  });
+
+  it("世代順の3Dは2Dと同じ配置を保ち、枠と家系図の線に奥行きを付ける", () => {
+    for (const dataset of [crowns, buildExample("ash-tower")]) {
+      for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
+        const options = { mode: "network", time, arrangement: "generations" as const };
+        const flat = layout(options, dataset);
+        const { snapshot, layout: result } = spatial(options, dataset);
+        const nodes = new Map(result.nodes.map((node) => [node.id, node]));
+        const frames = new Map(result.frames!.map((frame) => [frame.groupId, frame]));
+        const containers = containerTree(snapshot.groups, "nation");
+        const homes = assignHomes(snapshot.groups, "nation", containers);
+
+        expect(result.nodes.map(({ id, x, y }) => [id, x, y])).toEqual(
+          flat.layout.nodes.map(({ id, x, y }) => [id, x, y]),
+        );
+        expect(flat.layout.nodes.every((node) => !("z" in node))).toBe(true);
+
+        for (const relation of snapshot.relations) {
+          if (!nodes.has(relation.source) || !nodes.has(relation.target)) continue;
+          if (relation.type === "child_of") {
+            expect(nodes.get(relation.target)!.y, relation.id).toBeLessThan(nodes.get(relation.source)!.y);
+          }
+          if (relation.type === "spouse") {
+            expect(nodes.get(relation.source)!.y, relation.id).toBe(nodes.get(relation.target)!.y);
+          }
+        }
+
+        for (const node of result.nodes) {
+          expect(node.z).toBeTypeOf("number");
+          const currentHome = homes.get(node.id);
+          const containing = currentHome
+            ? frames.get(currentHome)
+            : result.frames!
+                .filter((frame) => inside(frame, node))
+                .toSorted((a, b) => a.halfWidth * a.halfHeight - b.halfWidth * b.halfHeight)[0];
+          if (!containing) {
+            expect(node.z).toBe(0);
+            continue;
+          }
+          expect(Math.abs(node.z! - containing.z!)).toBeLessThanOrEqual(containing.halfDepth!);
+        }
+
+        for (const group of snapshot.groups) {
+          const inner = frames.get(group.id);
+          if (!inner) continue;
+          for (const parent of group.parents) {
+            const outer = frames.get(parent);
+            if (!outer) continue;
+            expect(inner.z! - inner.halfDepth!).toBeGreaterThanOrEqual(outer.z! - outer.halfDepth! - 1e-8);
+            expect(inner.z! + inner.halfDepth!).toBeLessThanOrEqual(outer.z! + outer.halfDepth! + 1e-8);
+          }
+        }
+
+        for (const edge of result.edges.filter((candidate) => candidate.path)) {
+          const source = nodes.get(edge.source)!;
+          const target = nodes.get(edge.target)!;
+          const first = edge.path![0]!;
+          expect(edge.path!.every((point) => typeof point.z === "number"), edge.key).toBe(true);
+          const sourceDistance = Math.hypot(first.x - source.x, first.y - source.y);
+          const targetDistance = Math.hypot(first.x - target.x, first.y - target.y);
+          expect(first.z).toBeCloseTo(sourceDistance <= targetDistance ? source.z! : target.z!);
+        }
+      }
+    }
+  });
+
+  it("相関図の枠は2Dと同じ並びのまま、中の人と下位の枠を奥行きも含めて囲む", () => {
+    for (const time of times) {
+      const flat = layout({ mode: "network", time, arrangement: "boxes" }).layout;
+      const { nodes, frames } = spatial({ mode: "network", time, arrangement: "boxes" }).layout;
+      expect(nodes.map(({ x, y }) => [x, y])).toEqual(flat.nodes.map(({ x, y }) => [x, y]));
+      const crossing = frames!.flatMap((f) =>
+        nodes
+          .filter((n) => Math.abs(n.x - f.x) < f.halfWidth && Math.abs(n.y - f.y) < f.halfHeight)
+          .filter((n) => Math.abs(n.z! - f.z!) > f.halfDepth!),
+      );
+      expect(crossing).toEqual([]);
+    }
+  });
+
+  it("相関図の枠では、線がほかの人物の丸を避ける", () => {
+    const { nodes, edges } = spatial({ mode: "network", time: 1 }).layout;
+    const [adele, sophie, otto] = ["adele", "sophie", "otto"].map((id) => nodes.find((n) => n.id === id)!);
+    const edge = edges.find((e) => [e.source, e.target].sort().join() === "adele,sophie")!;
+    const points = edge.source === "adele" ? arcPoints(adele!, sophie!, edge.curve) : arcPoints(sophie!, adele!, edge.curve);
+    for (const p of points) expect(Math.hypot(p.x - otto!.x, p.y - otto!.y)).toBeGreaterThan(NODE_RADIUS);
+  });
+
+  it.each(["nation", "house", "faction"] as const)("勢力図の球は、%s別でも下位の球と人を含み、ほかの球と重ならない", (groupBy) => {
+    for (const time of times) {
+      const { layout: result, snapshot } = spatial({ mode: "faction", time, groupBy });
+      const parents = new Map(snapshot.groups.map((g) => [g.id, g.parents]));
+      result.regions.forEach((a, i) => {
+        for (const b of result.regions.slice(i + 1)) {
+          const nested = apart(a, b) + b.radius <= a.radius + 0.1;
+          expect(nested || apart(a, b) >= a.radius + b.radius - 0.1).toBe(true);
+          if (parents.get(b.groupId)!.includes(a.groupId)) expect(nested).toBe(true);
+        }
+        for (const n of result.nodes) {
+          const distance = apart(a, n);
+          expect(distance < a.radius - NODE_RADIUS || distance > a.radius + NODE_RADIUS).toBe(true);
+        }
+      });
+    }
+  });
+
+  it.each(["nation", "house", "faction"] as const)("勢力図は、%s別でも正面と少し斜めから見て人物と名前が重ならない", (groupBy) => {
+    const [cos, sin] = [Math.cos(Math.PI / 9), Math.sin(Math.PI / 9)];
+    for (const time of times) {
+      const { layout: result } = spatial({ mode: "faction", time, groupBy });
+      for (const side of [-1, 0, 1]) {
+        const nodes = result.nodes.map((n) => (side ? { ...n, x: n.x * cos + side * n.z! * sin } : n));
+        expect(overlapping({ ...result, nodes })).toEqual([]);
+      }
+    }
+  });
+
+  it("陣営の関係名は、線の途中にいる人物を避け、空いていれば中央に置く", () => {
+    const [from, to] = [{ x: 0, y: 0 }, { x: 0, y: 200 }];
+    const box = { halfWidth: 12, top: 6, bottom: 6 };
+    const person = { key: "a", id: "a", lines: [], x: 0, y: 100, box: { halfWidth: 20, top: 20, bottom: 36 } };
+    expect(clearSpot(from, to, [], box)).toBe(0.5);
+    expect(clearSpot(from, to, [person], box)).toBe(0.35);
+    const title = (y: number, half: number) => ({ x: 0, y, box: { halfWidth: 20, top: half, bottom: half } });
+    expect(clearSpot(from, to, [person], box, { titles: [title(60, 8)] })).toBe(0.2);
+    expect(clearSpot(from, to, [person], box, { titles: [title(100, 200)] })).toBe(0.35);
+    const visible = ({ y }: { y: number }) => y >= 90;
+    expect(clearSpot(from, to, [person], box, { visible })).toBe(0.8);
+    expect(clearSpot(from, to, [title(100, 200)], box, { visible })).toBe(0.5);
+    expect(clearSpot(from, to, [title(100, 200)], box, { visible: ({ y }) => y >= 150 })).toBe(0.8);
+  });
+
+  it("freeSpotは見えていて障害物と重ならない候補を中央に近い順に返す", () => {
+    const [from, to] = [{ x: 0, y: 0 }, { x: 0, y: 200 }];
+    const box = { halfWidth: 12, top: 6, bottom: 6 };
+    const obstacle = { x: 0, y: 100, box: { halfWidth: 20, top: 20, bottom: 20 } };
+    expect(freeSpot(from, to, [obstacle], box)).toBe(0.35);
+    expect(freeSpot(from, to, [{ ...obstacle, box: { ...obstacle.box, top: 200, bottom: 200 } }], box)).toBeUndefined();
+    expect(freeSpot(from, to, [], box, ({ y }) => y >= 130)).toBe(0.65);
+  });
+
+  it("freeSpotは指定した点列に沿って候補を評価できる", () => {
+    const box = { halfWidth: 12, top: 6, bottom: 6 };
+    const pointAt = (t: number) => ({ x: 0, y: 100 * t * (1 - t) });
+    expect(
+      freeSpot(
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+        [],
+        box,
+        ({ y }, t) => y > 24 && t === 0.5,
+        pointAt,
+      ),
+    ).toBe(0.5);
+  });
+
+  it("線は2人の丸の外側を結び、同じ2人の間では重ならない", () => {
+    const [a, b] = [{ x: 0, y: 0, z: 0 }, { x: 300, y: 0, z: 100 }];
+    const [left, right] = [arcPoints(a, b, 13), arcPoints(a, b, -13)];
+    expect(apart(left[0]!, a)).toBeGreaterThanOrEqual(NODE_RADIUS);
+    expect(apart(left.at(-1)!, b)).toBeGreaterThanOrEqual(NODE_RADIUS);
+    expect(apart(left[10]!, right[10]!)).toBeCloseTo(26);
+    expect(arcPoints(a, { x: 0, y: 0, z: 200 }, 0).every((p) => Number.isFinite(p.x + p.y + p.z))).toBe(true);
+  });
+});
+
+describe("3D: 1人を中央に置く配置", () => {
+  const types = relationTypesFor(crowns.meta);
+  const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z! - b.z!);
+  const around = (id: string, time = 5, mode = "network") =>
+    egoLayout(layout({ mode, time, dimensions: 3 }).layout, id, types);
+
+  it("直接の関係がある人だけを、中央の人から同じ距離に、重ならないように並べる", () => {
+    for (const time of times) {
+      const { layout: whole } = layout({ mode: "network", time, dimensions: 3 });
+      for (const { id } of whole.nodes) {
+        const others = new Set(
+          [...whole.edges, ...(whole.egoEdges ?? [])]
+            .filter((e) => e.source === id || e.target === id)
+            .flatMap((e) => [e.source, e.target]),
+        );
+        others.delete(id);
+        const ego = egoLayout(whole, id, types);
+        if (others.size === 0) {
+          expect(ego).toBeUndefined();
+          continue;
+        }
+        const [center, ...rest] = ego!.nodes;
+        expect(center).toMatchObject({ id, x: 0, y: 0, z: 0 });
+        expect(new Set(rest.map((n) => n.id))).toEqual(others);
+        for (const n of rest) expect(apart(center!, n)).toBeCloseTo(apart(center!, rest[0]!));
+        rest.forEach((a, i) => rest.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(100)));
+      }
+    }
+  });
+
+  it("関係の分類ごとに固め、分類の名前をその近くに置く", () => {
+    const { nodes, titles } = around("lukas")!;
+    expect(titles.map((t) => t.category)).toEqual(["kinship", "romance", "social"]);
+    const nearest = (id: string) => {
+      const node = nodes.find((n) => n.id === id)!;
+      return titles.toSorted((a, b) => apart(node, a) - apart(node, b))[0]!.category;
+    };
+    expect(nearest("sophie")).toBe("romance");
+    expect(nearest("theodor")).toBe("social");
+    // 敵対でもある実の父は、強い方の血縁に入る
+    expect(nodes.findIndex((n) => n.id === "leopold")).toBeLessThan(nodes.findIndex((n) => n.id === "sophie"));
+  });
+
+  it("複数の関係がある人は、関係や作品で変えた強さに従って分類する", () => {
+    const categoryOf = (dataset: Dataset) =>
+      egoLayout(layout({ mode: "network", time: 5, dimensions: 3 }, dataset).layout, "lukas", types)!.titles.find((t) =>
+        t.people.includes("leopold"),
+      )!.category;
+    expect(categoryOf(crowns)).toBe("kinship");
+    const byRelation = structuredClone(crowns);
+    const enmity = byRelation.relations.find(
+      (r) => r.type === "hostile" && [r.source, r.target].sort().join() === "leopold,lukas",
+    )!;
+    enmity.strength = 10;
+    expect(categoryOf(byRelation)).toBe("hostile");
+    const byWork = structuredClone(crowns);
+    byWork.meta.layout = { ...byWork.meta.layout, network: { relation_strength: { hostile: 10 } } };
+    expect(categoryOf(byWork)).toBe("hostile");
+  });
+
+  it("世代順の選択画面では元の経路を引き継がない", () => {
+    const whole = layout({ mode: "network", time: 5, dimensions: 3, arrangement: "generations" }).layout;
+    const routed = whole.edges.find((edge) => edge.path)!;
+    const ego = egoLayout(whole, routed.source, types)!;
+    expect(ego.edges.some((edge) => edge.key === routed.key)).toBe(true);
+    expect(ego.edges.every((edge) => edge.path === undefined)).toBe(true);
+  });
+
+  it("関係が多い人では、手前と奥にも輪を増やして近くに収める", () => {
+    const node = (id: string) => ({ key: id, id, lines: [id], box: { halfWidth: 20, top: 20, bottom: 36 }, x: 0, y: 0, z: 0 });
+    const ids = Array.from({ length: 80 }, (_, i) => `p${i}`);
+    const kinds = ["child_of", "serves", "friend", "hostile"];
+    const edges = ids.map((id, i) => ({ key: id, type: kinds[i % 4]!, source: id, target: "me", strength: 5, curve: 0 }));
+    const { nodes } = egoLayout({ nodes: ["me", ...ids].map(node), edges, regions: [], groupEdges: [] }, "me", types)!;
+    const [center, ...rest] = nodes;
+    expect(rest).toHaveLength(80);
+    expect(apart(center!, rest[0]!)).toBeLessThan(600);
+    rest.forEach((a, i) => rest.slice(i + 1).forEach((b) => expect(apart(a, b)).toBeGreaterThan(75)));
+  });
+});

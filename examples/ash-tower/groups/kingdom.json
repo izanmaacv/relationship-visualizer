@@ -1,0 +1,15 @@
+{
+  "id": "kingdom",
+  "category": "nation",
+  "appear_at": "vol1",
+  "color": "#64748b",
+  "states": [
+    { "name": { "ja": "ロアン王国", "en": "Kingdom of Roan" }, "status": "active", "summary": { "ja": "物語の舞台となる王国。", "en": "The kingdom where the story takes place." } }
+  ],
+  "belongs_to": [],
+  "members": [
+    { "id": "ira", "role": { "ja": "国民", "en": "Subject" } },
+    { "id": "rena", "role": { "ja": "国民", "en": "Subject" } }
+  ],
+  "relations": []
+}

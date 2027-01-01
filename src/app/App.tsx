@@ -1,0 +1,597 @@
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from "react";
+import { DEFAULT_DATA } from "../data/defaultData.ts";
+import { linkedDataset, withData } from "../data/datasetLink.ts";
+import { getHistory, listHistory, removeHistory, saveHistory, type HistoryEntry } from "../data/history.ts";
+import { DatasetError, fetchDataset, openDataset } from "../data/openDataset.ts";
+import { localize } from "../layout/box.ts";
+import { layoutModes } from "../layout/engine.ts";
+import { layoutSettings } from "../layout/settings.ts";
+import { relationTypesFor } from "../schema/relationTypes.ts";
+import type { Arrangement, Dataset, DirectionBy, GroupBy } from "../schema/schema.ts";
+import { createTimeScale } from "../time/timeScale.ts";
+import { DatasetMenu } from "./DatasetMenu.tsx";
+import { Diagram } from "./Diagram.tsx";
+import { allGroups, NO_GROUP, shownPeople, toggleGroup } from "./groupFilter.ts";
+import { personDetails } from "./personDetails.ts";
+import { PersonPanel } from "./PersonPanel.tsx";
+import { dashFor, parentKinds } from "./style.ts";
+import { useLayout, type LayoutView } from "./useLayout.ts";
+
+const Space = lazy(() => import("./Space.tsx"));
+
+interface RemoteWork {
+  key: string;
+  historyKey: string;
+  kind: "url";
+  data: string;
+  url: string;
+  isDefault: boolean;
+  label?: string;
+}
+
+interface FileWork {
+  key: string;
+  historyKey: string;
+  kind: "file";
+  label: string;
+  dataset: Dataset;
+}
+
+type Work = RemoteWork | FileWork;
+
+interface Failure {
+  /** 開けなかったものの名前。 */
+  name: string;
+  message: string;
+  issues: string[];
+}
+
+const failureOf = (name: string, cause: unknown): Failure => ({
+  name,
+  message: cause instanceof Error ? cause.message : String(cause),
+  issues: cause instanceof DatasetError ? cause.issues : [],
+});
+
+function workForData(data: string, isDefault = false, label?: string): { work?: RemoteWork; failure?: Failure } {
+  const found = linkedDataset(data);
+  if (!found) {
+    const message = "?data= には、GitHubの「所有者/リポジトリ」か、https:// で始まる統合JSONのURLを書いてください。";
+    return { failure: { name: data, message, issues: [] } };
+  }
+  const { id, url } = found;
+  return { work: { key: id, historyKey: id, kind: "url", data: id, url, isDefault, label } };
+}
+
+function defaultSelection(): { work?: RemoteWork; failure?: Failure } {
+  return DEFAULT_DATA === "" ? {} : workForData(DEFAULT_DATA, true);
+}
+
+/** URLの指定がなければ既定データを選ぶ。 */
+function fromAddress(): { work?: Work; failure?: Failure } {
+  const data = new URLSearchParams(location.search).get("data");
+  return data === null ? defaultSelection() : workForData(data);
+}
+
+const titleOf = ({ meta }: Dataset) => localize(meta.title, meta.default_lang);
+
+const groupings: { id: GroupBy; label: string }[] = [
+  { id: "nation", label: "国家別" },
+  { id: "house", label: "家門別" },
+  { id: "faction", label: "派閥別" },
+  { id: "organization", label: "組織別" },
+];
+
+export function App() {
+  const [address] = useState(fromAddress);
+  const [work, setWork] = useState<Work | undefined>(address.work);
+  const [historyItems, setHistoryItems] = useState<HistoryEntry[]>([]);
+  const [loaded, setLoaded] = useState<{ work: RemoteWork; dataset: Dataset; revision: number }>();
+  const [failure, setFailure] = useState(address.failure);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void listHistory().then((items) => {
+      if (active) setHistoryItems(items);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!work || work.kind !== "url") {
+      setLoaded(undefined);
+      return;
+    }
+    const currentWork = work;
+    const abort = new AbortController();
+    void (async () => {
+      const cached = await getHistory(currentWork.historyKey);
+      if (abort.signal.aborted) return;
+      if (cached) {
+        setLoaded({ work: currentWork, dataset: cached.dataset, revision: 0 });
+        void saveHistory({ ...cached, openedAt: Date.now() })
+          .then(() => listHistory())
+          .then((items) => {
+            if (!abort.signal.aborted) setHistoryItems(items);
+          })
+          .catch(() => {});
+      }
+
+      let dataset: Dataset;
+      try {
+        dataset = await fetchDataset(currentWork.url, abort.signal);
+      } catch (cause: unknown) {
+        if (abort.signal.aborted) return;
+        if (cached) setSavedNotice(true);
+        else setFailure(failureOf(currentWork.label ?? currentWork.data, cause));
+        return;
+      }
+      if (abort.signal.aborted) return;
+
+      const now = Date.now();
+      const changed = !cached || JSON.stringify(cached.dataset) !== JSON.stringify(dataset);
+      const entry: HistoryEntry = {
+        key: currentWork.historyKey,
+        kind: "url",
+        data: currentWork.data,
+        url: currentWork.url,
+        title: titleOf(dataset),
+        people: dataset.characters.length,
+        savedAt: cached?.savedAt ?? now,
+        openedAt: now,
+        dataset,
+      };
+      if (abort.signal.aborted) return;
+      if (changed) setLoaded({ work: currentWork, dataset, revision: now });
+      setFailure(undefined);
+      setSavedNotice(false);
+      void saveHistory(entry)
+        .then(() => listHistory())
+        .then((items) => {
+          if (!abort.signal.aborted) setHistoryItems(items);
+        })
+        .catch(() => {});
+    })();
+    return () => abort.abort();
+  }, [work]);
+
+  const choose = (next?: Work) => {
+    setWork(next);
+    setLoaded(undefined);
+    setFailure(undefined);
+    setSavedNotice(false);
+    const data = next?.kind === "url" && !next.isDefault ? next.data : undefined;
+    history.replaceState(null, "", withData(location.href, data));
+  };
+
+  const openUrl = (data: string): boolean => {
+    const selection = workForData(data);
+    if (!selection.work) {
+      setFailure(selection.failure);
+      return false;
+    }
+    choose(selection.work);
+    return true;
+  };
+
+  const refreshHistory = () => {
+    void listHistory()
+      .then(setHistoryItems)
+      .catch(() => {});
+  };
+
+  const openFile = async (file: File) => {
+    try {
+      const dataset = openDataset(await file.text());
+      const now = Date.now();
+      const historyKey = `file:${dataset.meta.id}`;
+      const entry: HistoryEntry = {
+        key: historyKey,
+        kind: "file",
+        title: titleOf(dataset),
+        people: dataset.characters.length,
+        savedAt: now,
+        openedAt: now,
+        dataset,
+      };
+      const next: FileWork = {
+        key: `${historyKey}:${now}`,
+        historyKey,
+        kind: "file",
+        label: entry.title,
+        dataset,
+      };
+      choose(next);
+      void saveHistory(entry).then(refreshHistory);
+    } catch (cause) {
+      setFailure(failureOf(file.name, cause));
+    }
+  };
+
+  const selectHistory = async (entry: HistoryEntry) => {
+    if (entry.kind === "url") {
+      openUrl(entry.data ?? "");
+      return;
+    }
+    const latest = (await getHistory(entry.key)) ?? entry;
+    const now = Date.now();
+    const next: FileWork = {
+      key: `${entry.key}:${now}`,
+      historyKey: entry.key,
+      kind: "file",
+      label: latest.title,
+      dataset: latest.dataset,
+    };
+    choose(next);
+    void saveHistory({ ...latest, openedAt: now }).then(refreshHistory);
+  };
+
+  const deleteHistory = (entry: HistoryEntry) => {
+    void removeHistory(entry.key);
+    setHistoryItems((items) => items.filter((item) => item.key !== entry.key));
+    if (work?.historyKey !== entry.key) return;
+    const fallback = defaultSelection();
+    if (fallback.work?.historyKey === entry.key) {
+      choose(undefined);
+      return;
+    }
+    choose(fallback.work);
+    if (fallback.failure) setFailure(fallback.failure);
+  };
+
+  const currentDataset =
+    work?.kind === "file" ? work.dataset : loaded?.work === work ? loaded?.dataset : undefined;
+  const currentTitle = currentDataset
+    ? titleOf(currentDataset)
+    : (work?.label ?? (work?.kind === "url" ? work.data : "データセットを開く"));
+  const menu = (
+    <DatasetMenu
+      currentTitle={currentTitle}
+      currentKey={work?.historyKey}
+      history={historyItems}
+      onSelect={selectHistory}
+      onRemove={deleteHistory}
+      onOpenUrl={openUrl}
+      onOpenFile={(file) => void openFile(file)}
+    />
+  );
+  const alert = failure && (
+    <div className="alert" role="alert">
+      <div>
+        「{failure.name}」を開けません。{failure.message}
+        {failure.issues.length > 0 && (
+          <ul>
+            {failure.issues.map((issue) => (
+              <li key={issue}>{issue}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <button aria-label="メッセージを閉じる" onClick={() => setFailure(undefined)}>
+        ×
+      </button>
+    </div>
+  );
+  const savedVersionNotice = savedNotice && (
+    <p className="saved-version-notice" role="status">
+      保存した版を表示しています（最新を取得できませんでした）
+    </p>
+  );
+  if (!currentDataset) {
+    return (
+      <main>
+        <header>{menu}</header>
+        {alert}
+        {savedVersionNotice}
+        {!failure && (
+          <p className="notice">
+            {work ? "読み込み中…" : "データセットを開くか、履歴から選んでください。"}
+          </p>
+        )}
+      </main>
+    );
+  }
+  const revision = loaded?.work === work ? (loaded?.revision ?? 0) : 0;
+  return (
+    <Viewer
+      key={`${work?.key ?? "empty"}:${revision}`}
+      dataset={currentDataset}
+      menu={menu}
+      alert={alert}
+      savedVersionNotice={savedVersionNotice}
+    />
+  );
+}
+
+/** 選択欄の候補が開いているか。開いている間のEscは、候補を閉じるためのもの。 */
+function choosing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLSelectElement)) return false;
+  return !CSS.supports("selector(:open)") || target.matches(":open");
+}
+
+interface ViewerProps {
+  dataset: Dataset;
+  menu: React.ReactNode;
+  alert: React.ReactNode;
+  savedVersionNotice: React.ReactNode;
+}
+
+function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
+  const { meta } = dataset;
+  const { points } = useMemo(() => createTimeScale(meta), [meta]);
+  const types = useMemo(() => relationTypesFor(meta), [meta]);
+  const defaults = useMemo(() => layoutSettings(meta), [meta]);
+
+  const [mode, setMode] = useState(layoutModes[0]!.id);
+  const [dimensions, setDimensions] = useState<2 | 3>(2);
+  const [step, setStep] = useState(0);
+  const [spoilerGuard, setSpoilerGuard] = useState(true);
+  const [lang, setLang] = useState(meta.default_lang);
+  const [selected, setSelected] = useState<string>();
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [generations, setGenerations] = useState(defaults.tree.generations);
+  const [arrangement, setArrangement] = useState(defaults.network.arrangement);
+  const [directionBy, setDirectionBy] = useState(defaults.network.directionBy);
+  const [groupBy, setGroupBy] = useState(defaults.faction.groupBy);
+
+  const [off, setOff] = useState<ReadonlySet<string>>(new Set());
+
+  const spatial = layoutModes.find((m) => m.id === mode)!.spatial;
+  const { view, error } = useLayout(dataset, {
+    mode,
+    ...(spatial && { dimensions }),
+    time: points[step]!.value,
+    spoilerGuard,
+    lang,
+    ...(mode === "network" && { directionBy, arrangement }),
+    ...(mode === "tree" && { focus: selected, generations }),
+    ...(mode === "faction" && { groupBy }),
+  });
+  const filtered = view && view.request.mode !== "tree" ? shownPeople(view.snapshot, off) : undefined;
+  const focusId = view?.layout.focus ?? selected;
+  const focus = view?.snapshot.characters.find((c) => c.id === focusId && (filtered?.has(c.id) ?? true));
+  const details = view && (panelOpen || mode !== "tree") && focus && focus.id === selected ? personDetails(view.snapshot, meta, focus.id) : undefined;
+  const select = (id: string | undefined) => {
+    setSelected(id);
+    setPanelOpen(true);
+  };
+  // 家系図では選んだ人が図の中心なので、閉じても選択は残す
+  const closePanel = () => (mode === "tree" ? setPanelOpen(false) : select(undefined));
+
+  const onEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === "Escape" && details && !choosing(event.target)) closePanel();
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onEscape(event);
+    addEventListener("keydown", listener);
+    return () => removeEventListener("keydown", listener);
+  }, []);
+
+  return (
+    <main className={settingsOpen ? "settings-open" : undefined}>
+      <header>
+        {menu}
+        <nav aria-label="表示モード">
+          {layoutModes.map((m) => (
+            <button key={m.id} aria-pressed={m.id === mode} onClick={() => setMode(m.id)}>
+              {localize(m.label, "ja")}
+            </button>
+          ))}
+        </nav>
+        {spatial && (
+          <div className="field" role="group" aria-label="次元">
+            {([2, 3] as const).map((d) => (
+              <button key={d} aria-pressed={d === dimensions} onClick={() => setDimensions(d)}>
+                {d}D
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="field time">
+          <button disabled={step === 0} onClick={() => setStep(step - 1)} aria-label="前の時点">
+            ◀
+          </button>
+          <select aria-label="時点" value={step} onChange={(e) => setStep(Number(e.target.value))}>
+            {points.map((p, i) => (
+              <option key={p.id} value={i}>
+                {localize(p.label, lang)}
+              </option>
+            ))}
+          </select>
+          <button disabled={step === points.length - 1} onClick={() => setStep(step + 1)} aria-label="次の時点">
+            ▶
+          </button>
+        </div>
+        <button className="settings-toggle" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>
+          設定
+        </button>
+        <div className="settings">
+          <label className="field">
+            <input type="checkbox" checked={spoilerGuard} onChange={(e) => setSpoilerGuard(e.target.checked)} />
+            ネタバレ防止
+          </label>
+          {mode === "tree" && (
+            <div className="field" role="group" aria-label="世代数">
+              前後
+              <button
+                disabled={generations === 1}
+                onClick={() => setGenerations(generations === "all" ? 2 : generations - 1)}
+                aria-label="世代を減らす"
+              >
+                −
+              </button>
+              <output>{generations === "all" ? "全世代" : `${generations}世代`}</output>
+              <button
+                disabled={generations === "all"}
+                onClick={() => generations !== "all" && setGenerations(generations + 1)}
+                aria-label="世代を増やす"
+              >
+                ＋
+              </button>
+              <button aria-pressed={generations === "all"} onClick={() => setGenerations("all")}>
+                全世代
+              </button>
+            </div>
+          )}
+          {mode === "network" && directionBy !== "none" && (
+            <label className="field">
+              並べ方
+              <select value={arrangement} onChange={(e) => setArrangement(e.target.value as Arrangement)}>
+                <option value="generations">世代順</option>
+                <option value="boxes">四角い枠</option>
+                <option value="radial">円形</option>
+              </select>
+            </label>
+          )}
+          {mode === "network" && (
+            <label className="field">
+              陣営
+              <select value={directionBy} onChange={(e) => setDirectionBy(e.target.value as DirectionBy)}>
+                {groupings.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+                <option value="none">なし</option>
+              </select>
+            </label>
+          )}
+          {mode === "faction" && (
+            <select aria-label="分け方" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
+              {groupings.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          )}
+          {meta.supported_langs.length > 1 && (
+            <select aria-label="言語" value={lang} onChange={(e) => setLang(e.target.value)}>
+              {meta.supported_langs.map((l) => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      </header>
+      {alert}
+      {savedVersionNotice}
+      {view && filtered && (
+        <GroupTags
+          snapshot={view.snapshot}
+          lang={lang}
+          off={off}
+          onToggle={(id) => setOff(toggleGroup(dataset, off, id))}
+          onAll={(on) => setOff(on ? new Set() : allGroups(dataset))}
+        />
+      )}
+
+      {error && <p className="notice">配置を計算できません: {error}</p>}
+      {view && (
+        <div className="stage">
+          {view.request.dimensions === 3 ? (
+            <Suspense fallback={<p className="notice diagram">3Dを準備中…</p>}>
+              <Space view={view} types={types} selected={focus?.id} off={off} onSelect={select} />
+            </Suspense>
+          ) : (
+            <Diagram view={view} types={types} selected={focus?.id} off={off} onSelect={select} />
+          )}
+          {details && (
+            <PersonPanel
+              key={details.person.id}
+              details={details}
+              lang={lang}
+              shown={filtered}
+              onSelect={select}
+              onClose={closePanel}
+            />
+          )}
+        </div>
+      )}
+      {view && (
+        <footer>
+          <span>
+            {view.snapshot.characters.length}人が登場
+            {filtered && filtered.size < view.snapshot.characters.length && `（${filtered.size}人を表示）`}
+          </span>
+          {focus && (
+            <span>
+              {view.request.mode === "tree" ? "中心: " : "選択中: "}
+              <strong>{localize(focus.name, lang)}</strong>
+              {focus.title && `（${localize(focus.title, lang)}）`}
+            </span>
+          )}
+          {view.layout.omittedEdges ? <span>配置の都合で省いた親子の線: {view.layout.omittedEdges}本</span> : null}
+          {view.layout.nodes.some((n) => n.duplicate) && <span>＝ 同じ人物がほかの場所にも出ています</span>}
+          <Legend view={view} types={types} />
+        </footer>
+      )}
+    </main>
+  );
+}
+
+interface GroupTagsProps {
+  snapshot: LayoutView["snapshot"];
+  lang: string;
+  off: ReadonlySet<string>;
+  onToggle(id: string): void;
+  onAll(on: boolean): void;
+}
+
+function GroupTags({ snapshot, lang, off, onToggle, onAll }: GroupTagsProps) {
+  const order = (category: string) => groupings.findIndex((g) => g.id === category);
+  const groups = [...snapshot.groups].sort((a, b) => order(a.category) - order(b.category));
+  const members = new Set(groups.flatMap((g) => g.members.map((m) => m.id)));
+  const tags = [
+    ...groups.map((g) => ({ id: g.id, label: localize(g.name, lang), color: g.color })),
+    ...(snapshot.characters.some((c) => !members.has(c.id)) ? [{ id: NO_GROUP, label: "所属なし", color: "#94a3b8" }] : []),
+  ];
+  return (
+    <div className="tags" role="group" aria-label="表示するグループ">
+      <button onClick={() => onAll(true)}>すべてオン</button>
+      <button onClick={() => onAll(false)}>すべてオフ</button>
+      {tags.map(({ id, label, color }) => (
+        <button key={id} className="tag" aria-pressed={!off.has(id)} onClick={() => onToggle(id)}>
+          <i style={{ background: color }} />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Legend({ view, types }: { view: LayoutView; types: ReturnType<typeof relationTypesFor> }) {
+  const { lang, mode, dimensions } = view.request;
+  if (mode === "faction") return <span>人物を押すと、その人の関係を線で表示します</span>;
+  const kinds = new Map(view.layout.edges.map((e) => [e.type === "child_of" ? `child_of:${e.kind}` : e.type, e]));
+  return (
+    <ul>
+      {[...kinds].map(([key, { type, kind }]) => {
+        const style = types[type]!;
+        const label = (type === "child_of" && kind && parentKinds[kind]?.label) || style.label;
+        const double = style.line === "double";
+        return (
+          <li key={key}>
+            <svg width="30" height="8" aria-hidden="true">
+              {(double && dimensions !== 3 ? [2, 6] : [4]).map((y) => (
+                <line
+                  key={y}
+                  x2="30"
+                  y1={y}
+                  y2={y}
+                  stroke={style.color}
+                  strokeWidth={double ? (dimensions === 3 ? 4 : 1.5) : 2.5}
+                  strokeDasharray={dashFor(style.line, type, kind)}
+                />
+              ))}
+            </svg>
+            {localize(label, lang)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

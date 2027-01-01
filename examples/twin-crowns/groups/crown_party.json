@@ -1,0 +1,22 @@
+{
+  "id": "crown_party",
+  "category": "faction",
+  "appear_at": "vol1",
+  "color": "#0ea5e9",
+  "states": [
+    {
+      "name": { "ja": "王太子派", "en": "Crown Prince's Party" },
+      "status": "active",
+      "summary": { "ja": "テオドールの即位を支える派閥。", "en": "Supporters of Theodor's succession." }
+    }
+  ],
+  "belongs_to": [{"id": "rhoden"}],
+  "members": [
+    { "id": "theodor", "role": {"ja": "旗頭", "en": "Figurehead"} },
+    { "id": "nina", "role": {"ja": "護衛", "en": "Guard"} },
+    { "id": "elsa", "role": {"ja": "相談役", "en": "Adviser"} },
+    { "id": "sophie", "role": {"ja": "協力者", "en": "Supporter"}, "from": "vol3" },
+    { "id": "lukas", "role": {"ja": "協力者", "en": "Supporter"}, "from": "vol3" }
+  ],
+  "relations": [{"type": "hostile", "target": "leopold_party", "from": "vol2"}]
+}

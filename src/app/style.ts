@@ -1,0 +1,68 @@
+import type { LayoutEdge } from "../layout/types.ts";
+import type { RelationType } from "../schema/relationTypes.ts";
+import type { Localized, RelationCategory } from "../schema/schema.ts";
+import type { LayoutView } from "./useLayout.ts";
+
+export const ANIMATION_MS = 450;
+
+type Line = RelationType["line"];
+
+const dashes: Record<Line, string | undefined> = {
+  solid: undefined,
+  dashed: "8 5",
+  dotted: "2 5",
+  double: undefined,
+};
+
+export const parentKinds: Record<string, { label: Localized; dash?: string }> = {
+  biological: { label: { ja: "実の親子", en: "Biological" } },
+  adoptive: { label: { ja: "養子", en: "Adoptive" }, dash: "8 5" },
+  foster: { label: { ja: "育ての親子", en: "Foster" }, dash: "2 5" },
+  step: { label: { ja: "義理の親子", en: "Step" }, dash: "10 4 2 4" },
+};
+
+export const categories: Record<RelationCategory, { label: Localized; color: string }> = {
+  kinship: { label: { ja: "血縁・養子", en: "Family" }, color: "#0f766e" },
+  romance: { label: { ja: "婚姻・恋愛", en: "Marriage & love" }, color: "#db2777" },
+  political: { label: { ja: "主従・政治", en: "Politics" }, color: "#2563eb" },
+  social: { label: { ja: "交友・師弟", en: "Friends & mentors" }, color: "#65a30d" },
+  hostile: { label: { ja: "敵対", en: "Hostile" }, color: "#dc2626" },
+  other: { label: { ja: "その他", en: "Other" }, color: "#475569" },
+};
+
+export const groupRelations: Record<string, { label: Localized; color: string; line: Line; width: number }> = {
+  ally: { label: { ja: "同盟", en: "Allied" }, color: "#0284c7", line: "dashed", width: 3 },
+  hostile: { label: { ja: "敵対", en: "Hostile" }, color: "#dc2626", line: "double", width: 5 },
+  at_war: { label: { ja: "交戦中", en: "At war" }, color: "#b91c1c", line: "solid", width: 6 },
+  subject_of: { label: { ja: "従属", en: "Subject of" }, color: "#475569", line: "solid", width: 3 },
+};
+
+export function dashFor(line: Line, type?: string, kind?: string): string | undefined {
+  return type === "child_of" && kind ? parentKinds[kind]?.dash : dashes[line];
+}
+
+export function arrowEnd(type: RelationType): "start" | "end" | undefined {
+  if (!type.directed) return undefined;
+  return type.arrowAtSource ? "start" : "end";
+}
+
+export function edgeLabel(edge: LayoutEdge, type: RelationType): Localized {
+  return edge.label ?? (edge.type === "child_of" ? parentKinds[edge.kind ?? ""]?.label : undefined) ?? type.label;
+}
+
+/** 所属の色。勢力図では、すでに囲みで示しているグループを除く。 */
+export function badgeColors({ layout, snapshot }: LayoutView): Map<string, string[]> {
+  const colors = new Map<string, string[]>();
+  const nodes = new Map(layout.nodes.map((n) => [n.id, n]));
+  const regions = new Map(layout.regions.map((r) => [r.groupId, r]));
+  for (const group of snapshot.groups) {
+    const region = regions.get(group.id);
+    for (const { id } of group.members) {
+      const node = nodes.get(id);
+      if (!node) continue;
+      if (region && Math.hypot(region.x - node.x, region.y - node.y, (region.z ?? 0) - (node.z ?? 0)) < region.radius) continue;
+      colors.set(id, [...(colors.get(id) ?? []), group.color]);
+    }
+  }
+  return colors;
+}

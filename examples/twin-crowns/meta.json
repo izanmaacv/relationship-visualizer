@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "twin-crowns",
+  "title": { "ja": "双冠の系譜（架空の見本）", "en": "Lineage of Twin Crowns (fictional sample)" },
+  "default_lang": "ja",
+  "supported_langs": ["ja", "en"],
+  "timeline_mode": "discrete",
+  "timeline": [
+    { "id": "vol1", "order": 1, "label": {"ja": "第1巻", "en": "Vol. 1"} },
+    { "id": "vol2", "order": 2, "label": {"ja": "第2巻", "en": "Vol. 2"} },
+    { "id": "vol3", "order": 3, "label": {"ja": "第3巻", "en": "Vol. 3"} },
+    { "id": "vol4", "order": 4, "label": {"ja": "第4巻", "en": "Vol. 4"} },
+    { "id": "vol5", "order": 5, "label": {"ja": "第5巻", "en": "Vol. 5"} },
+    { "id": "vol6", "order": 6, "label": {"ja": "第6巻", "en": "Vol. 6"} }
+  ],
+  "ranks": [
+    { "id": "commoner", "order": 1, "label": {"ja": "平民", "en": "Commoner"} },
+    { "id": "knight", "order": 2, "label": {"ja": "騎士", "en": "Knight"} },
+    { "id": "noble", "order": 3, "label": {"ja": "貴族", "en": "Noble"} },
+    { "id": "royal", "order": 4, "label": {"ja": "王族", "en": "Royal"} },
+    { "id": "sovereign", "order": 5, "label": {"ja": "君主", "en": "Sovereign"} }
+  ],
+  "layout": {
+    "network": { "axis": ["theodor", "lukas"] },
+    "faction": { "group_by": "nation" }
+  }
+}

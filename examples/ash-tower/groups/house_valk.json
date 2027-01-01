@@ -1,0 +1,18 @@
+{
+  "id": "house_valk",
+  "category": "house",
+  "appear_at": "vol1",
+  "color": "#0ea5e9",
+  "states": [
+    { "name": { "ja": "ヴァルク伯爵家", "en": "House Valk" }, "status": "active", "summary": { "ja": "王党派の中心にある伯爵家。", "en": "A count's house at the heart of the Royalists." } }
+  ],
+  "belongs_to": [{ "id": "royalist" }],
+  "members": [
+    { "id": "gilbert", "role": { "ja": "当主", "en": "Head" }, "to": "vol3" },
+    { "id": "sylvia", "role": { "ja": "当主の妹", "en": "Head's sister" }, "reveal_at": "vol2" },
+    { "id": "kai", "role": { "ja": "騎士", "en": "Knight" }, "to": "vol3" },
+    { "id": "rena", "role": { "ja": "養女", "en": "Adopted daughter" }, "from": "vol3", "to": "vol3" },
+    { "id": "rena", "role": { "ja": "当主", "en": "Head" }, "from": "vol4" }
+  ],
+  "relations": []
+}

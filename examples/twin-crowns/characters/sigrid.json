@@ -1,0 +1,15 @@
+{
+  "id": "sigrid",
+  "appear_at": "vol3",
+  "birth": { "order": 2 },
+  "states": [
+    {
+      "name": { "ja": "シグリド・ガルム", "en": "Sigrid Garm" },
+      "title": { "ja": "第二皇女", "en": "Second princess" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "戦を止めようとする皇女。", "en": "A princess trying to stop the war." }
+    }
+  ],
+  "relations": [{"type": "child_of", "target": "ragnar", "kind": "biological"}]
+}

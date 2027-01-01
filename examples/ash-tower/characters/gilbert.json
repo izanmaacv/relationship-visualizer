@@ -1,0 +1,23 @@
+{
+  "id": "gilbert",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "ギルベルト・ヴァルク", "en": "Gilbert Valk" },
+      "title": { "ja": "ヴァルク伯爵", "en": "Count Valk" },
+      "rank": "noble",
+      "status": "alive",
+      "summary": { "ja": "王党派の有力貴族。ヴァルク家の当主。", "en": "A leading royalist noble and head of House Valk." }
+    },
+    {
+      "from": "vol4",
+      "status": "dead",
+      "title": { "ja": "前ヴァルク伯爵", "en": "Former Count Valk" },
+      "summary": { "ja": "灰の同盟の襲撃で命を落とした。", "en": "He was killed in an attack by the Ash League." }
+    }
+  ],
+  "relations": [
+    { "type": "sibling", "target": "sylvia", "kind": "blood", "reveal_at": "vol2" }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "id": "house_garm",
+  "category": "house",
+  "appear_at": "vol1",
+  "color": "#b91c1c",
+  "states": [
+    {
+      "name": { "ja": "ガルム皇家", "en": "Imperial House of Garm" },
+      "status": "active",
+      "summary": { "ja": "帝国を治める一族。", "en": "The family ruling the Empire." }
+    }
+  ],
+  "belongs_to": [{"id": "garm_empire"}],
+  "members": [
+    { "id": "ragnar", "role": {"ja": "皇帝", "en": "Emperor"} },
+    { "id": "iselda", "role": {"ja": "長女", "en": "Eldest daughter"} },
+    { "id": "sigrid", "role": {"ja": "次女", "en": "Second daughter"} }
+  ],
+  "relations": []
+}

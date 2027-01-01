@@ -1,0 +1,20 @@
+{
+  "id": "sophie",
+  "appear_at": "vol1",
+  "birth": { "order": 2 },
+  "states": [
+    {
+      "name": { "ja": "ゾフィー・ローデン", "en": "Sophie Rhoden" },
+      "title": { "ja": "第一王女", "en": "First princess" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "兄を慕う聡明な王女。", "en": "A bright princess fond of her brother." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "edmund", "kind": "biological" },
+    { "type": "child_of", "target": "iselda", "kind": "biological" },
+    { "type": "disciple_of", "target": "elsa" },
+    { "type": "loves", "target": "lukas", "from": "vol3" }
+  ]
+}

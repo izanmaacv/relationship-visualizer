@@ -1,0 +1,14 @@
+{
+  "id": "masked",
+  "appear_at": "vol2",
+  "states": [
+    {
+      "name": { "ja": "仮面の男", "en": "The Masked Man" },
+      "title": { "ja": "正体不明の密売人", "en": "Unknown smuggler" },
+      "rank": "commoner",
+      "status": "unknown",
+      "summary": { "ja": "各地の騒ぎの陰に現れる男。", "en": "A man seen behind unrest everywhere." }
+    }
+  ],
+  "relations": [{"type": "hostile", "target": "theodor", "from": "vol3"}]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "kai",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "カイ", "en": "Kai" },
+      "title": { "ja": "ヴァルク家の騎士", "en": "Knight of House Valk" },
+      "rank": "knight",
+      "status": "alive",
+      "summary": { "ja": "ギルベルトに仕える若い騎士。レナの友人。", "en": "A young knight serving Gilbert, and Rena's friend." }
+    },
+    {
+      "from": "vol2",
+      "reveal_at": "vol4",
+      "title": { "ja": "灰の同盟の密偵", "en": "Spy for the Ash League" }
+    },
+    {
+      "from": "vol4",
+      "title": { "ja": "灰の同盟の幹部", "en": "Ash League officer" },
+      "summary": { "ja": "ヴァルク家を裏切り、灰の同盟に加わった元騎士。", "en": "A former knight who betrayed House Valk for the Ash League." }
+    }
+  ],
+  "relations": [
+    { "type": "serves", "target": "gilbert", "to": "vol2", "end_reveal_at": "vol4" },
+    { "type": "loves", "target": "rena", "from": "vol2", "reveal_at": "vol3" }
+  ]
+}

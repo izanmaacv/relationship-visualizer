@@ -1,0 +1,18 @@
+{
+  "id": "iselda",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "イゼルダ・ガルム", "en": "Iselda Garm" },
+      "title": { "ja": "ローデン王妃", "en": "Queen of Rhoden" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "帝国から嫁いだ王妃。娘を王位に就けたい。", "en": "A queen from the Empire who wants her daughter crowned." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "ragnar", "kind": "biological" },
+    { "type": "hostile", "target": "theodor", "from": "vol2" }
+  ]
+}

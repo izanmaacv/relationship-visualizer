@@ -1,0 +1,26 @@
+{
+  "id": "edmund",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "エドムント・ローデン", "en": "Edmund Rhoden" },
+      "title": { "ja": "ローデン国王", "en": "King of Rhoden" },
+      "rank": "sovereign",
+      "status": "alive",
+      "summary": { "ja": "病がちな国王。後継を巡る争いに悩む。", "en": "An ailing king facing a succession dispute." }
+    },
+    {
+      "from": "vol4",
+      "title": { "ja": "前国王", "en": "Former king" },
+      "status": "dead",
+      "summary": { "ja": "第4巻で病没した。", "en": "He died of illness in volume 4." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "aldric", "kind": "biological" },
+    { "type": "child_of", "target": "helga", "kind": "biological" },
+    { "type": "spouse", "target": "maria" },
+    { "type": "spouse", "target": "iselda", "from": "vol1" }
+  ]
+}

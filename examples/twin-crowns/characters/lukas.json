@@ -1,0 +1,34 @@
+{
+  "id": "lukas",
+  "appear_at": "vol1",
+  "birth": { "order": 2 },
+  "states": [
+    {
+      "name": { "ja": "ルーカス", "en": "Lukas" },
+      "title": { "ja": "商家の少年", "en": "Merchant's boy" },
+      "rank": "commoner",
+      "status": "alive",
+      "summary": { "ja": "自由都市で育った機転の利く少年。", "en": "A quick-witted boy raised in the free city." }
+    },
+    {
+      "from": "vol2",
+      "name": { "ja": "ルーカス・エルスター", "en": "Lukas Elster" },
+      "title": { "ja": "公爵家の養子", "en": "Duke's adopted son" },
+      "rank": "noble",
+      "summary": { "ja": "商才を買われ、公爵家の養子になった。", "en": "Adopted by the duke for his talent in trade." }
+    },
+    { "reveal_at": "vol5", "summary": { "ja": "王弟レオポルトの隠し子だった。", "en": "He is Leopold's hidden son." } },
+    {
+      "from": "vol2",
+      "reveal_at": "vol5",
+      "summary": { "ja": "公爵家の養子。実は王弟レオポルトの隠し子だった。", "en": "The duke's adopted son, revealed as Leopold's hidden son." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "greta", "kind": "foster" },
+    { "type": "child_of", "target": "viktor", "kind": "adoptive", "from": "vol2" },
+    { "type": "child_of", "target": "johanna", "kind": "adoptive", "from": "vol2" },
+    { "type": "child_of", "target": "leopold", "kind": "biological", "reveal_at": "vol5" },
+    { "type": "hostile", "target": "leopold", "from": "vol5" }
+  ]
+}

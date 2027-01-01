@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "id": "ash-tower",
+  "title": { "ja": "灰の塔の契約（架空の見本）", "en": "The Ash Tower Pact (fictional sample)" },
+  "default_lang": "ja",
+  "supported_langs": ["ja", "en"],
+  "timeline_mode": "discrete",
+  "timeline": [
+    { "id": "vol1", "order": 1, "label": { "ja": "第1巻", "en": "Vol. 1" } },
+    { "id": "vol2", "order": 2, "label": { "ja": "第2巻", "en": "Vol. 2" } },
+    { "id": "vol3", "order": 3, "label": { "ja": "第3巻", "en": "Vol. 3" } },
+    { "id": "vol4", "order": 4, "label": { "ja": "第4巻", "en": "Vol. 4" } },
+    { "id": "vol5", "order": 5, "label": { "ja": "第5巻", "en": "Vol. 5" } }
+  ],
+  "ranks": [
+    { "id": "commoner", "order": 1, "label": { "ja": "平民", "en": "Commoner" } },
+    { "id": "knight", "order": 2, "label": { "ja": "騎士", "en": "Knight" } },
+    { "id": "noble", "order": 3, "label": { "ja": "貴族", "en": "Noble" } }
+  ],
+  "custom_relation_types": [
+    {
+      "id": "x_pact",
+      "label": { "ja": "密約", "en": "Secret pact" },
+      "category": "political",
+      "directed": false,
+      "style": { "color": "#a855f7", "line": "dashed" },
+      "strength": 4
+    }
+  ],
+  "layout": {
+    "network": { "relation_strength": { "child_of": 9 }, "axis": ["rena"] },
+    "faction": { "group_by": "faction" }
+  }
+}

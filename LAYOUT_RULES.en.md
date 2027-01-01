@@ -1,0 +1,205 @@
+[日本語](LAYOUT_RULES.md) | English
+
+# Layout rules (Stage 0 review, v0.1)
+
+This describes how positions are computed from data. Coordinates are not stored; they are calculated whenever a view is shown.
+
+## 1. Engine flow
+
+1. **Filter:** Find visible people, relations, and groups for the time, spoiler setting, and N-hop range.
+2. **Arrange:** Compute positions with the selected mode.
+3. **Resolve overlaps:** Adjust collisions between people, names, and frames.
+4. **Move:** Animate briefly from the previous positions to the new ones.
+
+Steps 1, 3, and 4 are shared by all modes. Only step 2 differs. Existing libraries provide the computation base; the layout rules are custom.
+
+### Shared conventions
+
+- The same data, time, mode, and settings always produce the same layout, regardless of which time point was visited first.
+- Network and faction modes start from reference positions computed from the whole dataset, then adjust only visible people. This reduces movement between time points.
+- Changing a type or group visibility does not rearrange people. Changes to time, mode, spoiler setting, or N-hop center/range do.
+- The selected person, time, and spoiler setting carry over when changing modes.
+- The UI remains interactive during layout calculation.
+
+## 2. Network diagram
+
+**Purpose:** See who is connected to whom. Supports 2D and 3D.
+
+1. Place people with strong relations near each other.
+2. When two people have multiple relations, use the strongest value.
+3. Place highly connected people nearer the center.
+4. Pull people in the same group toward each other weakly.
+5. Keep unrelated people from drifting too far away.
+6. Bend multiple edges between the same two people differently.
+
+Use “Faction” to choose nation, house, faction, or organization. “None” uses the normal force-based network layout; it does not apply “Arrangement”.
+
+When a faction is selected, arrangements are “Generations” (default), “Boxes”, and “Radial”.
+
+### Generations (default)
+
+| Item | Rule |
+|---|---|
+| Rows | Compute rows from the whole dataset. The upper side of a lineage edge is at least one row above the lower side. Spouses are aligned to one row unless constraints conflict. |
+| Time | Cache whole-dataset row order. Empty invisible rows are compressed, while relative order is preserved between time points. |
+| Frames | Arrange faction frames as vertical columns side by side. Preserve nesting; people without a frame sit outside the columns. |
+| Lineage edges | Route configured lineage relations like a family tree. Routed paths have no arrowheads; row placement shows direction. |
+| Spouse edges | Adjacent spouses on one row use a short straight path; non-adjacent spouses use a bracket path. |
+| Sibling edges | Same-row siblings without a visible shared parent use a bracket. If a shared parent is visible, omit the sibling edge and use the parent's shared bus. |
+| Birth years | Components not connected by lineage or spouse edges are aligned toward the row whose placed members' average birth year is closest. With no birth year, use the top row. |
+| Former membership | When no membership is active, use the latest-ended membership in the selected grouping that passes spoiler-visibility checks. Dead people are gray. |
+| Fallback | If the dataset has no relation type listed in `lineage`, use Boxes. “Faction = None” uses the normal network layout, not Generations. |
+
+### Boxes
+
+- Enclose each faction in a rectangular frame and arrange frames vertically and horizontally. Nested group frames remain inside their parent.
+- Place each person in only one frame. Choose the main frame as in faction mode. Hide empty frames.
+- Place strongly related factions and allies near each other, and hostile factions farther apart. Within a frame, seat strongly related people and people with other shared memberships nearby.
+- Frame order and rows come from the whole time span, so they do not change when time moves. Frame size changes with membership.
+- Route edges around people and names, avoiding other edges where possible.
+- People in `network.axis` get a double ring and a central seat. If omitted, use the most connected person.
+- People with no faction are grouped outside frames.
+
+### Radial
+
+- Put the axis person at the center and pull other people toward their faction directions.
+- **Group direction:** Assign each group a direction by nation, house, faction, or organization. Choose memberships as in faction mode.
+- **Direction assignment:** Divide the circle by group size. Keep child groups inside their parent's span, place allies next to each other, and hostile groups farther apart.
+- **When time changes:** Group directions stay fixed. Only people whose membership changed move to a new direction.
+- **No group:** Do not assign a direction; place people near their relations.
+- **Spacing groups:** Weaken attraction across different directions. Higher `network.direction_pull` separates groups more.
+
+### 3D
+
+- **Boxes:** Keep frame and seat x/y positions as in 2D. Offset frames in depth; within a parent group, lower frames sit closer to the viewer.
+- Route edges in the same direction as 2D and bulge them toward the viewer. They are less likely to overlap people and names from the front, but perspective can cause overlap from other angles.
+- **Radial and None:** Re-arrange in depth. Alternate neighboring group directions between front and back.
+- **Generations:** Keep the same x/y positions as 2D and assign frame depth by nesting. Routed paths have no arrowheads; they stay at the start node's depth until the last segment moves to the other endpoint.
+- Sibling edges omitted from the normal generations view remain available in the selected-person relationship view.
+- **When a person is selected (network and faction):** Center that person and arrange directly related people around them by category. Add more rings in front and behind when needed.
+- Clear selection with “Clear selection”, the detail panel’s “×”, Esc, or a click on empty space. The original layout and view are restored.
+- People and labels always face the camera and are slightly larger at a distance.
+
+### Relation labels (2D network and family tree)
+
+- Show a label in an open part of an edge that does not overlap a person, name, frame label, other edge, or relation label.
+- Skip short edges where text would hide most of the line. When labels compete for space, prefer stronger relations.
+- Zooming in can reveal more labels.
+- In the family tree, show parent labels above children, once per relation type. While a person is selected, show only their relation labels.
+
+### Lineage relations: `network.lineage`
+
+| Setting | Use |
+|---|---|
+| Omitted (`["child_of"]`) | Set generations from parent-child relations only. |
+| `["child_of", "succeeds"]` | Use both parent-child and succession relations. |
+| `["disciple_of"]` | Lay out a one-heir teacher-disciple lineage. |
+| Imperial family, etc. (`["child_of"]`) | Preserve parent-child generations only. |
+
+| Note | Detail |
+|---|---|
+| Succession | Adding `succeeds` places the successor below the predecessor, e.g. a younger brother succeeding an older brother can shift generations. |
+| Relation IDs | IDs must be defined and directed. Undefined or undirected IDs fail validation. |
+| Custom relations | For a custom `x_` relation, set the upper side with `upper` (`source` or `target`). |
+
+### Arrow directions
+
+| Relation | Authoring side (`source`) | Arrow |
+|---|---|---|
+| `child_of` | Child | Parent → child |
+| `serves` | Vassal | Lord → vassal |
+| `succeeds` | Successor | Predecessor → successor |
+| `disciple_of` | Disciple | Teacher → disciple |
+| `loves` | Person who loves | Source → target |
+| Custom directed relation | Defined by the work | Side selected by `upper` → the other side |
+
+- `succeeds` is displayed as “Succession”; its arrow remains predecessor → successor.
+
+Keep the authored relation direction: the author is `source`, and the other person is `target`. Do not swap them to change the arrow.
+
+### Group tags (network and faction)
+
+- Turning a tag off hides people who belong only to that group and their edges. People also belonging to an enabled group stay visible.
+- A parent group's tag also toggles its child groups.
+- Filtering changes visibility only; it does not move the remaining people.
+- Group tags are not used in the family tree because hiding an intermediate person would break bloodline tracing.
+
+## 3. Family tree
+
+**Purpose:** Explore blood relations, marriage, and adoption. 2D only.
+
+1. Center the selected person. If none is selected, use the person with the most parent-child and spouse relations.
+2. Put parents one row above children; spouses and siblings share a row.
+3. Show ancestors and descendants of the center person, with no generation limit. Start with two generations in each direction, from grandparents to grandchildren.
+4. Include siblings of the center person and spouses of visible blood relatives. Add collateral relatives such as aunts, uncles, and cousins with the stage-5 “entire family” option.
+5. Place spouses next to each other. If a person has multiple spouses, order them by marriage date.
+6. Order siblings left to right by `birth.order`, then birth year. If neither is available, use ID order.
+7. Place adopted children below adoptive parents and draw a separate line to birth parents. The preferred parent can be changed in settings.
+8. If a person cannot fit in one place, e.g. because of cousin marriage, show them twice and mark them as the same person.
+9. Selecting another person re-centers the tree.
+10. Separate parent lines with different kinds or parent sets to reduce overlap. Branch siblings with the same kind and parent set from one shared line. Order rows to reduce crossings and add space where many lines pass. Route parent-child edges spanning multiple rows around people and names.
+
+- Use a foster parent as the generation reference only when neither adoptive nor birth parents are visible. Otherwise, show the foster parent beside the child with an edge.
+- When a foster or step-parent is centered, place their child one row below.
+
+## 4. Faction diagram
+
+**Purpose:** See who belongs to each faction. Supports 2D and 3D.
+
+1. Choose nation, house, faction, or organization.
+2. Place each person in one faction only. Priority: direct membership, `primary`, then membership through a parent group.
+3. Enclose people in each faction with a 2D region or a translucent 3D sphere. Put faction relation labels on edges where they do not overlap people or names.
+4. Enclose child groups inside parent groups.
+5. Place allied and subject factions near each other; place hostile and warring factions farther apart.
+6. Place higher-ranked people nearer the center of a faction.
+7. Show secondary memberships as colored badges.
+8. Put people with no faction at the edge as “Unaffiliated”.
+9. When membership changes, move the person to the new faction.
+10. In 3D, arrange each faction's people on one plane. Use more spacing than in 2D to reduce overlap from the front and the first diagonal angle. Lower factions sit closer to the viewer; people in a faction can overlap from a near-side view.
+
+## 5. Per-work settings
+
+Write only values to change under `layout` in `meta.json`. Omitted values use these defaults.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `network.relation_strength.{type}` | 2 (see section 2) | Attraction strength per relation type (0–10) |
+| `network.same_group_pull` | 2 | Attraction between people in the same group (0–10); used by Boxes only for groups of at most 60 people |
+| `network.center_pull` | 3 | Pull of highly connected people toward the center (0–10) |
+| `network.arrangement` | `generations` | Faction arrangement: `generations`, `boxes`, or `radial` |
+| `network.lineage` | `["child_of"]` | Directed relation IDs used to place upper roles above lower roles in Generations |
+| `network.axis` | Most connected person | Person IDs to place at the center |
+| `network.direction_by` | `nation` | Grouping: `nation`, `house`, `faction`, `organization`, or `none` |
+| `network.direction_pull` | 8 | Radial attraction toward group direction (0–10) |
+| `tree.generations` | 2 | Generations initially shown in each direction; integer ≥1 or `"all"` |
+| `tree.primary_parent` | `adoptive` | Parent used for adopted children: `adoptive` or `biological` |
+| `faction.group_by` | `nation` | Initial grouping: `nation`, `house`, `faction`, or `organization` |
+| `faction.ally_distance` | 0.7 | Distance multiplier for allied factions |
+| `faction.hostile_distance` | 1.6 | Distance multiplier for hostile factions |
+
+See [Lineage relations](#lineage-relations-networklineage) for `network.lineage`.
+
+Relation strength priority is relation-level `strength`, work-level `layout`, then the shared default. Defaults are tuned using a 25-person example in Stage 1.
+
+## 6. Adding a mode
+
+A new mode needs:
+
+- Layout rules.
+- Defaults and per-work settings.
+- 2D/3D support and edge/frame rendering.
+
+Filtering, overlap handling, animation, and the detail panel are shared.
+
+## 7. Stage 1 completion criteria
+
+- All three modes show a 25-person example without overlap between circles and names.
+- Opening the same time point twice gives the same layout, regardless of whether it was reached from an earlier or later point.
+- “All generations” in the family tree shows every ancestor and descendant in the data.
+- In the family tree, parents are always above children and spouses are adjacent; remarriage, adoption, and cousin marriage do not stall layout.
+- Different parent edges do not overlap, and edges do not cross people or names. Crossings between edges may remain.
+- In the faction diagram, defectors move to their new faction and different faction frames do not overlap.
+- With spoiler guard on, invisible people's circles, edges, labels, and counts do not appear.
+- Measure layout time for 2,000 people and 5,000 relations to set the Stage 2 performance target.
+
+Assigning time, generation, or rank to 3D height, and showing an entire family including collateral lines, are planned for Stage 5.

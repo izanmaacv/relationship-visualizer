@@ -1,0 +1,20 @@
+{
+  "id": "viktor",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "ヴィクトル・エルスター", "en": "Viktor Elster" },
+      "title": { "ja": "エルスター公爵", "en": "Duke Elster" },
+      "rank": "noble",
+      "status": "alive",
+      "summary": { "ja": "王国随一の領地を持つ公爵。", "en": "A duke holding the realm's largest lands." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "otto", "kind": "biological" },
+    { "type": "spouse", "target": "johanna" },
+    { "type": "serves", "target": "edmund", "to": "vol4" },
+    { "type": "serves", "target": "leopold", "from": "vol5" }
+  ]
+}

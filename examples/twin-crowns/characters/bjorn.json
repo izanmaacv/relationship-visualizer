@@ -1,0 +1,14 @@
+{
+  "id": "bjorn",
+  "appear_at": "vol3",
+  "states": [
+    {
+      "name": { "ja": "ビョルン", "en": "Bjorn" },
+      "title": { "ja": "帝国将軍", "en": "Imperial general" },
+      "rank": "knight",
+      "status": "alive",
+      "summary": { "ja": "皇帝に忠実な将軍。", "en": "A general loyal to the emperor." }
+    }
+  ],
+  "relations": [{"type": "serves", "target": "ragnar"}, {"type": "loves", "target": "sigrid"}]
+}

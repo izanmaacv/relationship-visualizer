@@ -1,0 +1,23 @@
+{
+  "id": "adele",
+  "appear_at": "vol1",
+  "birth": { "order": 1 },
+  "states": [
+    {
+      "name": { "ja": "アデーレ・エルスター", "en": "Adele Elster" },
+      "title": { "ja": "公爵令嬢", "en": "Duke's daughter" },
+      "rank": "noble",
+      "status": "alive",
+      "summary": { "ja": "ゾフィーと親しい公爵家の長女。", "en": "The duke's daughter and a friend of Sophie." }
+    },
+    {
+      "from": "vol4",
+      "summary": { "ja": "いとこのフェリックスと結婚した。", "en": "She married her cousin Felix." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "viktor", "kind": "biological" },
+    { "type": "child_of", "target": "johanna", "kind": "biological" },
+    { "type": "friend", "target": "sophie" }
+  ]
+}

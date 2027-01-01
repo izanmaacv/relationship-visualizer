@@ -1,0 +1,14 @@
+{
+  "id": "ragnar",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "ラグナル・ガルム", "en": "Ragnar Garm" },
+      "title": { "ja": "ガルム皇帝", "en": "Emperor of Garm" },
+      "rank": "sovereign",
+      "status": "alive",
+      "summary": { "ja": "娘を使って王国を狙う皇帝。", "en": "An emperor eyeing the kingdom through his daughter." }
+    }
+  ],
+  "relations": []
+}

@@ -1,0 +1,19 @@
+{
+  "id": "otto",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "オットー・エルスター", "en": "Otto Elster" },
+      "title": { "ja": "エルスター老公", "en": "Old Duke Elster" },
+      "rank": "noble",
+      "status": "alive",
+      "summary": { "ja": "隠居した先代の公爵。", "en": "The retired former duke." }
+    },
+    {
+      "reveal_at": "vol6",
+      "title": { "ja": "宵の梟の首領", "en": "Leader of the Night Owls" },
+      "summary": { "ja": "仮面をかぶり、両国の争いを裏で操っていた。", "en": "Behind a mask, he steered both realms toward war." }
+    }
+  ],
+  "relations": [{"type": "same_person", "target": "masked", "reveal_at": "vol6"}]
+}

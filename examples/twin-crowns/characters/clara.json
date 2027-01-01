@@ -1,0 +1,15 @@
+{
+  "id": "clara",
+  "appear_at": "vol1",
+  "birth": { "order": 2 },
+  "states": [
+    {
+      "name": { "ja": "クララ・エルスター", "en": "Clara Elster" },
+      "title": { "ja": "王弟妃", "en": "Leopold's wife" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "公爵家から王弟に嫁いだ。", "en": "She married into the royal family from House Elster." }
+    }
+  ],
+  "relations": [{"type": "child_of", "target": "otto", "kind": "biological"}]
+}

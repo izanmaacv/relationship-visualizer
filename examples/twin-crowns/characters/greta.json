@@ -1,0 +1,14 @@
+{
+  "id": "greta",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "グレタ", "en": "Greta" },
+      "title": { "ja": "宿屋の主人", "en": "Innkeeper" },
+      "rank": "commoner",
+      "status": "alive",
+      "summary": { "ja": "ルーカスを拾って育てた。", "en": "She took in and raised Lukas." }
+    }
+  ],
+  "relations": [{"type": "friend", "target": "nils"}]
+}

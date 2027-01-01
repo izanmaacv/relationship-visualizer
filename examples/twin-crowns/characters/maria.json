@@ -1,0 +1,14 @@
+{
+  "id": "maria",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "マリア", "en": "Maria" },
+      "title": { "ja": "前王妃", "en": "Former queen" },
+      "rank": "royal",
+      "status": "dead",
+      "summary": { "ja": "テオドールの母。早くに亡くなった。", "en": "Theodor's mother, who died young." }
+    }
+  ],
+  "relations": []
+}

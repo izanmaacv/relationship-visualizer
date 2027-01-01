@@ -1,0 +1,23 @@
+{
+  "id": "house_elster",
+  "category": "house",
+  "appear_at": "vol1",
+  "color": "#f59e0b",
+  "states": [
+    {
+      "name": { "ja": "エルスター公爵家", "en": "House Elster" },
+      "status": "active",
+      "summary": { "ja": "王国最大の貴族。", "en": "The greatest noble house in the realm." }
+    }
+  ],
+  "belongs_to": [{"id": "rhoden"}],
+  "members": [
+    { "id": "otto", "role": {"ja": "先代当主", "en": "Former head"} },
+    { "id": "viktor", "role": {"ja": "当主", "en": "Head"} },
+    { "id": "johanna", "role": {"ja": "公爵夫人", "en": "Duchess"} },
+    { "id": "clara", "role": {"ja": "ヴィクトルの妹", "en": "Viktor's sister"} },
+    { "id": "adele", "role": {"ja": "長女", "en": "Daughter"} },
+    { "id": "lukas", "role": {"ja": "養子", "en": "Adopted son"}, "from": "vol2" }
+  ],
+  "relations": []
+}

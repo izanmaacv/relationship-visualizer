@@ -1,0 +1,16 @@
+{
+  "id": "ash_league",
+  "category": "faction",
+  "appear_at": "vol2",
+  "color": "#ef4444",
+  "states": [
+    { "name": { "ja": "正体不明の一団", "en": "Unknown band" }, "status": "active", "summary": { "ja": "王党派の貴族を狙う集団。", "en": "A band targeting royalist nobles." } },
+    { "reveal_at": "vol4", "name": { "ja": "灰の同盟", "en": "Ash League" }, "summary": { "ja": "王政の打倒を目指す秘密結社。", "en": "A secret society seeking to end the monarchy." } }
+  ],
+  "belongs_to": [{ "id": "kingdom" }],
+  "members": [
+    { "id": "kai", "role": { "ja": "密偵", "en": "Spy" }, "from": "vol2", "to": "vol3", "reveal_at": "vol4" },
+    { "id": "kai", "role": { "ja": "幹部", "en": "Officer" }, "from": "vol4" }
+  ],
+  "relations": []
+}

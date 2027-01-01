@@ -1,0 +1,16 @@
+{
+  "id": "royalist",
+  "category": "faction",
+  "appear_at": "vol1",
+  "color": "#3b82f6",
+  "states": [
+    { "name": { "ja": "王党派", "en": "Royalists" }, "status": "active", "summary": { "ja": "王家を支える貴族の派閥。", "en": "Nobles who support the crown." } }
+  ],
+  "belongs_to": [{ "id": "kingdom" }],
+  "members": [
+    { "id": "sylvia", "role": { "ja": "宮廷との連絡役", "en": "Court liaison" } }
+  ],
+  "relations": [
+    { "type": "hostile", "target": "ash_league", "from": "vol2" }
+  ]
+}

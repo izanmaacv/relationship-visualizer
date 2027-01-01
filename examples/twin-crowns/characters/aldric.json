@@ -1,0 +1,14 @@
+{
+  "id": "aldric",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "アルドリック・ローデン", "en": "Aldric Rhoden" },
+      "title": { "ja": "先王", "en": "Late king" },
+      "rank": "sovereign",
+      "status": "dead",
+      "summary": { "ja": "物語の前に没した先代の王。", "en": "The previous king, dead before the story begins." }
+    }
+  ],
+  "relations": []
+}

@@ -1,0 +1,29 @@
+{
+  "id": "house_rhoden",
+  "category": "house",
+  "appear_at": "vol1",
+  "color": "#6366f1",
+  "states": [
+    {
+      "name": { "ja": "ローデン王家", "en": "Royal House of Rhoden" },
+      "status": "active",
+      "summary": { "ja": "王国を治める一族。", "en": "The family ruling the kingdom." }
+    }
+  ],
+  "belongs_to": [{"id": "rhoden"}],
+  "members": [
+    { "id": "aldric", "role": {"ja": "先王", "en": "Late king"} },
+    { "id": "helga", "role": {"ja": "王太后", "en": "Queen dowager"} },
+    { "id": "edmund", "role": {"ja": "国王", "en": "King"} },
+    { "id": "maria", "role": {"ja": "前王妃", "en": "Former queen"} },
+    { "id": "iselda", "role": {"ja": "王妃", "en": "Queen"}, "primary": true },
+    { "id": "leopold", "role": {"ja": "王弟", "en": "King's brother"} },
+    { "id": "clara", "role": {"ja": "王弟妃", "en": "Leopold's wife"}, "primary": true },
+    { "id": "theodor", "role": {"ja": "王太子", "en": "Crown prince"} },
+    { "id": "sophie", "role": {"ja": "王女", "en": "Princess"} },
+    { "id": "felix", "role": {"ja": "王弟の長男", "en": "Leopold's son"} },
+    { "id": "adele", "role": {"ja": "フェリックスの妻", "en": "Felix's wife"}, "primary": true, "from": "vol4" },
+    { "id": "emil", "role": {"ja": "フェリックスの息子", "en": "Felix's son"} }
+  ],
+  "relations": [{"type": "ally", "target": "house_elster"}]
+}

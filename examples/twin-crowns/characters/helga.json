@@ -1,0 +1,14 @@
+{
+  "id": "helga",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "ヘルガ", "en": "Helga" },
+      "title": { "ja": "王太后", "en": "Queen dowager" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "二人の息子の争いを案じる王太后。", "en": "The queen dowager, troubled by her sons' feud." }
+    }
+  ],
+  "relations": [{"type": "spouse", "target": "aldric"}]
+}

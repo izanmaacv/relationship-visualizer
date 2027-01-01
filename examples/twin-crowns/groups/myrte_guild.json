@@ -1,0 +1,16 @@
+{
+  "id": "myrte_guild",
+  "category": "organization",
+  "appear_at": "vol1",
+  "color": "#059669",
+  "states": [
+    {
+      "name": { "ja": "ミルテ商会", "en": "Myrte Guild" },
+      "status": "active",
+      "summary": { "ja": "都市を動かす商人の組合。", "en": "The merchants' guild that runs the city." }
+    }
+  ],
+  "belongs_to": [{"id": "myrte"}],
+  "members": [{"id": "nils", "role": {"ja": "会長", "en": "Head"}}],
+  "relations": []
+}

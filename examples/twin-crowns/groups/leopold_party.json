@@ -1,0 +1,20 @@
+{
+  "id": "leopold_party",
+  "category": "faction",
+  "appear_at": "vol2",
+  "color": "#a855f7",
+  "states": [
+    {
+      "name": { "ja": "王弟派", "en": "Leopold's Party" },
+      "status": "active",
+      "summary": { "ja": "レオポルトを王に推す派閥。", "en": "Those who want Leopold as king." }
+    }
+  ],
+  "belongs_to": [{"id": "rhoden"}],
+  "members": [
+    { "id": "leopold", "role": {"ja": "旗頭", "en": "Figurehead"} },
+    { "id": "viktor", "role": {"ja": "後ろ盾", "en": "Backer"} },
+    { "id": "clara", "role": {"ja": "協力者", "en": "Supporter"} }
+  ],
+  "relations": []
+}

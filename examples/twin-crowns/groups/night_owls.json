@@ -1,0 +1,25 @@
+{
+  "id": "night_owls",
+  "category": "faction",
+  "appear_at": "vol3",
+  "color": "#475569",
+  "states": [
+    {
+      "name": { "ja": "謎の密売組織", "en": "Unknown smuggling ring" },
+      "status": "active",
+      "summary": { "ja": "両国に武器を流す組織。", "en": "A ring moving arms into both realms." }
+    },
+    {
+      "reveal_at": "vol6",
+      "name": { "ja": "宵の梟", "en": "Night Owls" },
+      "summary": { "ja": "両国の共倒れを狙う秘密結社。", "en": "A secret society plotting the fall of both realms." }
+    }
+  ],
+  "belongs_to": [],
+  "members": [
+    { "id": "masked", "role": {"ja": "首領", "en": "Leader"} },
+    { "id": "otto", "role": {"ja": "首領", "en": "Leader"}, "reveal_at": "vol6" },
+    { "id": "nils", "role": {"ja": "資金源", "en": "Financier"}, "reveal_at": "vol6" }
+  ],
+  "relations": [{"type": "hostile", "target": "crown_party", "from": "vol3"}]
+}

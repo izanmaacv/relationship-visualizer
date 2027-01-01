@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { buildDataset } from "../src/data/build.ts";
+import { openDataset } from "../src/data/openDataset.ts";
+import type { SourceDataset } from "../src/data/validate.ts";
+import { characterSchema } from "../src/schema/schema.ts";
+import { loadExample, messages } from "./helpers.ts";
+
+function broken(change: (source: SourceDataset) => void): SourceDataset {
+  const source = structuredClone(loadExample("ash-tower"));
+  change(source);
+  return source;
+}
+const character = (s: SourceDataset, id: string) => s.characters.find((c) => c.id === id)!;
+const group = (s: SourceDataset, id: string) => s.groups.find((g) => g.id === id)!;
+
+it("見本にエラーも警告もない", () => {
+  const source = loadExample("ash-tower");
+  expect(messages(source, "error")).toEqual([]);
+  expect(messages(source, "warning")).toEqual([]);
+});
+
+describe("エラー", () => {
+  it.each<[string, RegExp, (s: SourceDataset) => void]>([
+    ["存在しない人物", /存在しない人物/, (s) => (character(s, "kai").relations[0]!.target = "nobody")],
+    ["存在しない時点", /時間軸にありません/, (s) => (character(s, "kai").relations[0]!.to = "vol9")],
+    ["未定義の関係", /未定義の関係/, (s) => (character(s, "kai").relations[0]!.type = "servez")],
+    ["未定義の系譜関係", /未定義の系譜関係/, (s) => (s.meta.layout!.network!.lineage = ["x_unknown"])],
+    ["無向の系譜関係", /有向である必要/, (s) => (s.meta.layout!.network!.lineage = ["friend"])],
+    ["未定義の身分", /未定義の身分/, (s) => (character(s, "kai").states[0]!.rank = "king")],
+    ["存在しない軸の人物", /存在しない人物/, (s) => (s.meta.layout!.network!.axis = ["nobody"])],
+    ["自分自身との関係", /自分自身/, (s) => (character(s, "kai").relations[0]!.target = "kai")],
+    ["親子の区分がない", /kind が必要/, (s) => delete character(s, "rena").relations[0]!.kind],
+    [
+      "対等な関係を両側に書いた",
+      /同じ期間に同じ関係/,
+      (s) => character(s, "sylvia").relations.push({ type: "sibling", kind: "blood", target: "gilbert" }),
+    ],
+    [
+      "親子の循環",
+      /循環/,
+      (s) => character(s, "sylvia").relations.push({ type: "child_of", kind: "biological", target: "rena" }),
+    ],
+    ["グループの循環", /循環/, (s) => group(s, "kingdom").belongs_to.push({ id: "house_valk" })],
+    ["所属の重複", /重複して所属/, (s) => group(s, "house_valk").members.push({ id: "kai", from: "vol2" })],
+    ["期間が逆", /from が to より後/, (s) => (character(s, "rena").relations[5]!.from = "vol5")],
+    ["終わりのない end_reveal_at", /to が必要/, (s) => delete character(s, "kai").relations[0]!.to],
+    ["登場時の名前がない", /name と status/, (s) => delete character(s, "kai").states[0]!.name],
+  ])("%s", (_name, expected, change) => {
+    expect(messages(broken(change), "error").join("\n")).toMatch(expected);
+  });
+
+  it("安全でない外部リンクを拒む", () => {
+    const kai = structuredClone(character(loadExample("ash-tower"), "kai"));
+    kai.states[0]!.external_links = [{ label: { ja: "x" }, url: { ja: "javascript:alert(1)" } }];
+    expect(characterSchema.safeParse(kai).success).toBe(false);
+  });
+});
+
+describe("警告", () => {
+  it.each<[string, RegExp, (s: SourceDataset) => void]>([
+    ["訳がない", /訳がありません: en/, (s) => delete character(s, "kai").states[0]!.name!.en],
+    ["登場前の開示", /登場より前/, (s) => (character(s, "gilbert").relations[0]!.reveal_at = "vol1")],
+    ["主な所属が決まらない", /primary/, (s) => group(s, "royalist").members.push({ id: "kai", from: "vol4" })],
+  ])("%s", (_name, expected, change) => {
+    expect(messages(broken(change), "warning").join("\n")).toMatch(expected);
+  });
+
+  it("期間が重ならない再婚は指摘しない", () => {
+    const source = broken((s) =>
+      character(s, "kai").relations.push(
+        { type: "spouse", target: "ira", to: "vol2" },
+        { type: "spouse", target: "ira", from: "vol4" },
+      ),
+    );
+    expect(messages(source, "error")).toEqual([]);
+  });
+
+  it('旧形式 "0.1" は読み込める警告を出し、build後も値を保つ', () => {
+    const source = broken((s) => (s.meta.schema_version = "0.1"));
+    expect(messages(source, "warning")).toContain('schema_version を "1.0" にしてください');
+    const dataset = buildDataset(source);
+    expect(dataset.meta.schema_version).toBe("0.1");
+    expect(openDataset(JSON.stringify(dataset))).toEqual(dataset);
+  });
+});

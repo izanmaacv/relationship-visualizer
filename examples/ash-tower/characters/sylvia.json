@@ -1,0 +1,19 @@
+{
+  "id": "sylvia",
+  "appear_at": "vol2",
+  "birth": { "order": 2 },
+  "states": [
+    {
+      "name": { "ja": "シルヴィア・ヴァルク", "en": "Sylvia Valk" },
+      "title": { "ja": "宮廷の女官長", "en": "Chief lady-in-waiting" },
+      "rank": "noble",
+      "status": "alive",
+      "summary": { "ja": "ギルベルトの妹。レナをなぜか気にかける。", "en": "Gilbert's sister, oddly attentive to Rena." }
+    },
+    {
+      "reveal_at": "vol5",
+      "summary": { "ja": "レナの実母。娘を守るためイーラに預けた。", "en": "Rena's birth mother, who entrusted her to Ira for safety." }
+    }
+  ],
+  "relations": []
+}

@@ -1,0 +1,28 @@
+{
+  "id": "ira",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "イーラ", "en": "Ira" },
+      "title": { "ja": "下町の薬師", "en": "Downtown herbalist" },
+      "rank": "commoner",
+      "status": "alive",
+      "summary": { "ja": "レナを一人で育てる薬師。", "en": "An herbalist raising Rena alone." }
+    },
+    {
+      "from": "vol3",
+      "status": "missing",
+      "summary": { "ja": "レナの養子入りの直後に姿を消した。", "en": "She vanished right after Rena's adoption." }
+    },
+    {
+      "from": "vol3",
+      "reveal_at": "vol5",
+      "status": "alive",
+      "title": { "ja": "シルヴィアに匿われている薬師", "en": "Herbalist sheltered by Sylvia" },
+      "summary": { "ja": "赤子のレナを預かり、実の子として育てた。", "en": "She took in the infant Rena and raised her as her own." }
+    }
+  ],
+  "relations": [
+    { "type": "x_pact", "target": "sylvia", "reveal_at": "vol5" }
+  ]
+}

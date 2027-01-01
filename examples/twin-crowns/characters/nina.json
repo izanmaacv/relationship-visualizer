@@ -1,0 +1,19 @@
+{
+  "id": "nina",
+  "appear_at": "vol1",
+  "states": [
+    {
+      "name": { "ja": "ニナ", "en": "Nina" },
+      "title": { "ja": "近衛騎士", "en": "Royal guard" },
+      "rank": "knight",
+      "status": "alive",
+      "summary": { "ja": "王太子を守る騎士。コンラートの弟子。", "en": "The crown prince's guard and Konrad's student." }
+    }
+  ],
+  "relations": [
+    { "type": "serves", "target": "theodor" },
+    { "type": "disciple_of", "target": "konrad", "to": "vol3" },
+    { "type": "hostile", "target": "konrad", "from": "vol4" },
+    { "type": "loves", "target": "theodor", "from": "vol2" }
+  ]
+}

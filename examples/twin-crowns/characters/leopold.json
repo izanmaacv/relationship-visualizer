@@ -1,0 +1,32 @@
+{
+  "id": "leopold",
+  "appear_at": "vol1",
+  "birth": { "order": 2 },
+  "states": [
+    {
+      "name": { "ja": "レオポルト・ローデン", "en": "Leopold Rhoden" },
+      "title": { "ja": "王弟", "en": "King's brother" },
+      "rank": "royal",
+      "status": "alive",
+      "summary": { "ja": "兄に代わって国を動かす野心家。", "en": "An ambitious man running the realm for his brother." }
+    },
+    {
+      "from": "vol5",
+      "title": { "ja": "ローデン国王", "en": "King of Rhoden" },
+      "rank": "sovereign",
+      "summary": { "ja": "兄の死後、王位を奪った。", "en": "He seized the throne after his brother's death." }
+    }
+  ],
+  "relations": [
+    { "type": "child_of", "target": "aldric", "kind": "biological" },
+    { "type": "child_of", "target": "helga", "kind": "biological" },
+    { "type": "spouse", "target": "clara" },
+    {
+      "type": "succeeds",
+      "target": "edmund",
+      "label": { "ja": "王位を簒奪", "en": "Usurped the throne" },
+      "from": "vol5"
+    },
+    { "type": "hostile", "target": "edmund", "from": "vol2", "to": "vol4" }
+  ]
+}
