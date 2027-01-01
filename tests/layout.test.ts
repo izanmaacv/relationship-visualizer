@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { arrowEnd } from "../src/app/style.ts";
 import { assignHomes, containerTree } from "../src/layout/affiliation.ts";
 import { NODE_RADIUS, overlap } from "../src/layout/box.ts";
-import { groupDirections } from "../src/layout/directions.ts";
+import { groupDirections, groupHeadings3d } from "../src/layout/directions.ts";
 import { egoLayout } from "../src/layout/ego.ts";
 import { computeLayout, layoutModes, type LayoutRequest } from "../src/layout/engine.ts";
 import { generationNumbers } from "../src/layout/generations.ts";
@@ -27,6 +27,32 @@ function setLineage(dataset: Dataset, lineage: string[]) {
     ...dataset.meta.layout,
     network: { ...dataset.meta.layout?.network, lineage },
   };
+}
+
+function groupingDataset(): Dataset {
+  const data = structuredClone(crowns);
+  data.characters = Array.from({ length: 16 }, (_, index) => {
+    const person = structuredClone(crowns.characters[index % crowns.characters.length]!);
+    person.id = `p${index}`;
+    person.appear_at = "vol1";
+    person.states = [{ from: "vol1", name: { ja: `人物${index}`, en: `Person ${index}` }, status: "alive" }];
+    return person;
+  });
+  const group = (index: number) => ({
+    ...structuredClone(crowns.groups[0]!),
+    id: `group_${String.fromCharCode(97 + index)}`,
+    category: "nation" as const,
+    appear_at: "vol1",
+    belongs_to: [],
+    members: [0, 1].map((person) => ({ id: `p${index * 2 + person}` })),
+    relations: [],
+  });
+  data.groups = Array.from({ length: 8 }, (_, index) => group(index));
+  data.relations = [];
+  data.meta.layout = {
+    network: { arrangement: "boxes", direction_by: "nation", axis: [], center_pull: 0, same_group_pull: 0 },
+  };
+  return data;
 }
 
 function overlapping({ nodes }: LayoutResult): string[] {
@@ -603,7 +629,6 @@ describe("相関図: 世代順", () => {
     const parent = at(result, "otto");
     const paths = result.edges.filter((edge) => edge.type === "child_of" && edge.target === "otto");
     expect(paths).toHaveLength(2);
-    expect(new Set(paths.map((edge) => at(result, edge.source).z)).size).toBe(2);
 
     for (const edge of paths) {
       const child = at(result, edge.source);
@@ -657,8 +682,12 @@ describe("相関図: 世代順", () => {
     );
     const frame = result.frames!.find((candidate) => candidate.groupId === "upper")!;
     const direct = at(result, "clara");
-    expect(frame.z! + frame.halfDepth!).toBeLessThan(0);
-    expect(Math.abs(direct.z! - frame.z!)).toBeLessThanOrEqual(frame.halfDepth!);
+    expect(direct.x - direct.box.halfWidth).toBeGreaterThanOrEqual(frame.x - frame.halfWidth);
+    expect(direct.x + direct.box.halfWidth).toBeLessThanOrEqual(frame.x + frame.halfWidth);
+    expect(direct.y - direct.box.top).toBeGreaterThanOrEqual(frame.y - frame.halfHeight);
+    expect(direct.y + direct.box.bottom).toBeLessThanOrEqual(frame.y + frame.halfHeight);
+    expect(direct.z).toBeGreaterThanOrEqual(frame.z! - frame.halfDepth!);
+    expect(direct.z).toBeLessThanOrEqual(frame.z! + frame.halfDepth!);
   });
 });
 
@@ -913,6 +942,20 @@ describe("3D", () => {
     node.x + node.box.halfWidth <= frame.x + frame.halfWidth &&
     node.y - node.box.top >= frame.y - frame.halfHeight &&
     node.y + node.box.bottom <= frame.y + frame.halfHeight;
+  const inside3d = (frame: NonNullable<LayoutResult["frames"]>[number], node: LayoutResult["nodes"][number]) =>
+    inside(frame, node) &&
+    node.z! >= frame.z! - frame.halfDepth! &&
+    node.z! <= frame.z! + frame.halfDepth!;
+  const contains3d = (
+    outer: NonNullable<LayoutResult["frames"]>[number],
+    inner: NonNullable<LayoutResult["frames"]>[number],
+  ) =>
+    inner.x - inner.halfWidth >= outer.x - outer.halfWidth - 1e-8 &&
+    inner.x + inner.halfWidth <= outer.x + outer.halfWidth + 1e-8 &&
+    inner.y - inner.halfHeight >= outer.y - outer.halfHeight - 1e-8 &&
+    inner.y + inner.halfHeight <= outer.y + outer.halfHeight + 1e-8 &&
+    inner.z! - inner.halfDepth! >= outer.z! - outer.halfDepth! - 1e-8 &&
+    inner.z! + inner.halfDepth! <= outer.z! + outer.halfDepth! + 1e-8;
 
   it("相関図と勢力図だけが対応する", () => {
     expect(layoutModes.filter((m) => m.spatial).map((m) => m.id)).toEqual(["network", "faction"]);
@@ -934,21 +977,15 @@ describe("3D", () => {
     for (const view of views) expect(layout(view).layout.nodes.every((n) => !("z" in n))).toBe(true);
   });
 
-  it("世代順の3Dは2Dと同じ配置を保ち、枠と家系図の線に奥行きを付ける", () => {
+  it("世代順の3Dは親子・夫婦の上下関係と3Dの枠内配置を保つ", () => {
     for (const dataset of [crowns, buildExample("ash-tower")]) {
       for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
         const options = { mode: "network", time, arrangement: "generations" as const };
-        const flat = layout(options, dataset);
         const { snapshot, layout: result } = spatial(options, dataset);
         const nodes = new Map(result.nodes.map((node) => [node.id, node]));
         const frames = new Map(result.frames!.map((frame) => [frame.groupId, frame]));
         const containers = containerTree(snapshot.groups, "nation");
         const homes = assignHomes(snapshot.groups, "nation", containers);
-
-        expect(result.nodes.map(({ id, x, y }) => [id, x, y])).toEqual(
-          flat.layout.nodes.map(({ id, x, y }) => [id, x, y]),
-        );
-        expect(flat.layout.nodes.every((node) => !("z" in node))).toBe(true);
 
         for (const relation of snapshot.relations) {
           if (!nodes.has(relation.source) || !nodes.has(relation.target)) continue;
@@ -963,16 +1000,8 @@ describe("3D", () => {
         for (const node of result.nodes) {
           expect(node.z).toBeTypeOf("number");
           const currentHome = homes.get(node.id);
-          const containing = currentHome
-            ? frames.get(currentHome)
-            : result.frames!
-                .filter((frame) => inside(frame, node))
-                .toSorted((a, b) => a.halfWidth * a.halfHeight - b.halfWidth * b.halfHeight)[0];
-          if (!containing) {
-            expect(node.z).toBe(0);
-            continue;
-          }
-          expect(Math.abs(node.z! - containing.z!)).toBeLessThanOrEqual(containing.halfDepth!);
+          const containing = currentHome ? frames.get(currentHome) : undefined;
+          if (containing) expect(inside3d(containing, node), node.id).toBe(true);
         }
 
         for (const group of snapshot.groups) {
@@ -981,8 +1010,7 @@ describe("3D", () => {
           for (const parent of group.parents) {
             const outer = frames.get(parent);
             if (!outer) continue;
-            expect(inner.z! - inner.halfDepth!).toBeGreaterThanOrEqual(outer.z! - outer.halfDepth! - 1e-8);
-            expect(inner.z! + inner.halfDepth!).toBeLessThanOrEqual(outer.z! + outer.halfDepth! + 1e-8);
+            expect(contains3d(outer, inner), `${parent} contains ${group.id}`).toBe(true);
           }
         }
 
@@ -999,17 +1027,117 @@ describe("3D", () => {
     }
   });
 
-  it("相関図の枠は2Dと同じ並びのまま、中の人と下位の枠を奥行きも含めて囲む", () => {
-    for (const time of times) {
-      const flat = layout({ mode: "network", time, arrangement: "boxes" }).layout;
-      const { nodes, frames } = spatial({ mode: "network", time, arrangement: "boxes" }).layout;
-      expect(nodes.map(({ x, y }) => [x, y])).toEqual(flat.nodes.map(({ x, y }) => [x, y]));
-      const crossing = frames!.flatMap((f) =>
-        nodes
-          .filter((n) => Math.abs(n.x - f.x) < f.halfWidth && Math.abs(n.y - f.y) < f.halfHeight)
-          .filter((n) => Math.abs(n.z! - f.z!) > f.halfDepth!),
-      );
-      expect(crossing).toEqual([]);
+  it("相関図の3D枠は人物と下位の枠をx/y/zすべてで囲む", () => {
+    for (const dataset of [crowns, buildExample("ash-tower")]) {
+      for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
+        const { snapshot, layout: result } = spatial({ mode: "network", time, arrangement: "boxes" }, dataset);
+        const frames = new Map(result.frames!.map((frame) => [frame.groupId, frame]));
+        const homes = assignHomes(snapshot.groups, "nation", containerTree(snapshot.groups, "nation"));
+        for (const node of result.nodes) {
+          const home = homes.get(node.id);
+          const frame = home ? frames.get(home) : undefined;
+          if (frame) expect(inside3d(frame, node), node.id).toBe(true);
+        }
+        for (const group of snapshot.groups) {
+          const inner = frames.get(group.id);
+          if (!inner) continue;
+          for (const parent of group.parents) {
+            const outer = frames.get(parent);
+            if (outer) expect(contains3d(outer, inner), `${parent} contains ${group.id}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it.each(["boxes", "generations"] as const)("%sの非入れ子枠は全時点で交差しない", (arrangement) => {
+    for (const dataset of [crowns, buildExample("ash-tower")]) {
+      for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
+        const { snapshot, layout: result } = spatial({ mode: "network", time, arrangement }, dataset);
+        const parents = new Map(snapshot.groups.map((group) => [group.id, group.parents]));
+        const contains = (outer: string, inner: string, seen = new Set<string>()): boolean => {
+          if (seen.has(inner)) return false;
+          seen.add(inner);
+          return (parents.get(inner) ?? []).some((parent) => parent === outer || contains(outer, parent, seen));
+        };
+        const frames = result.frames!;
+        frames.forEach((a, index) => {
+          for (const b of frames.slice(index + 1)) {
+            if (contains(a.groupId, b.groupId) || contains(b.groupId, a.groupId)) continue;
+            const intersects =
+              Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth - 1e-8 &&
+              Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight - 1e-8 &&
+              Math.abs(a.z! - b.z!) < a.halfDepth! + b.halfDepth! - 1e-8;
+            expect(intersects, `${a.groupId}×${b.groupId} at ${time}`).toBe(false);
+          }
+        });
+      }
+    }
+  });
+
+  it("四角い枠は強く結ばれた上位グループを近くに置き、時点間でzを保つ", () => {
+    const data = groupingDataset();
+    data.relations = [
+      { id: "ab1", type: "friend", source: "p0", target: "p2", strength: 10 },
+      { id: "ab2", type: "friend", source: "p1", target: "p3", strength: 10 },
+    ];
+    const allTimes = createTimeScale(data.meta).points.map((point) => point.value);
+    const results = allTimes.map((time) => spatial({ mode: "network", time, arrangement: "boxes" }, data).layout);
+    const centers = new Map(results[0]!.frames!.map((frame) => [frame.groupId, frame]));
+    const distance = (a: string, b: string) => apart(centers.get(a)!, centers.get(b)!);
+    expect(distance("group_a", "group_b")).toBeLessThan(
+      Math.min(...[..."cdefgh"].map((letter) => distance("group_a", `group_${letter}`))),
+    );
+    expect(new Set(results[0]!.frames!.map((frame) => frame.z)).size).toBeGreaterThan(1);
+    for (const group of [..."abcdefgh"].map((letter) => `group_${letter}`)) {
+      const visibleZ = results.flatMap((result) => result.frames!.filter((frame) => frame.groupId === group).map((frame) => frame.z));
+      expect(new Set(visibleZ).size, group).toBe(1);
+    }
+  });
+
+  it("放射状の3D見出しは単位ベクトルで、関係に応じた距離を持ち、子を親の球面内に置く", () => {
+    const data = groupingDataset();
+    data.groups[0]!.relations = [
+      { type: "ally", target: "group_b" },
+      { type: "hostile", target: "group_c" },
+    ];
+    data.relations = [{ id: "ab", type: "friend", source: "p0", target: "p2", strength: 10 }];
+    const bonds = new Map([
+      ["p0", new Map([["p2", 10]])],
+      ["p2", new Map([["p0", 10]])],
+    ]);
+    const headings = groupHeadings3d(data, "nation", { bonds, central: new Map() });
+    for (const heading of headings.values()) expect(Math.hypot(heading.x, heading.y, heading.z)).toBeCloseTo(1);
+    const angle = (a: string, b: string) => {
+      const x = headings.get(a)!;
+      const y = headings.get(b)!;
+      return Math.acos(x.x * y.x + x.y * y.y + x.z * y.z);
+    };
+    expect(angle("group_a", "group_b")).toBeLessThan(angle("group_a", "group_d"));
+    expect(angle("group_a", "group_c")).toBeGreaterThan(angle("group_a", "group_d"));
+
+    const nested = structuredClone(data);
+    const group = (id: string, category: "nation" | "house", parent: string | undefined, people: string[]) => ({
+      ...structuredClone(data.groups[0]!),
+      id,
+      category,
+      belongs_to: parent ? [{ id: parent }] : [],
+      members: people.map((person) => ({ id: person })),
+      relations: [],
+    });
+    nested.groups = [
+      group("top_a", "nation", undefined, []),
+      group("top_b", "nation", undefined, ["p4", "p5"]),
+      group("sub_a", "house", "top_a", ["p0", "p1"]),
+      group("sub_b", "house", "top_a", ["p2", "p3"]),
+    ];
+    const nestedHeadings = groupHeadings3d(nested, "nation", { bonds: new Map(), central: new Map() });
+    const parent = nestedHeadings.get("top_a")!;
+    const radius = Math.PI / 2;
+    for (const child of ["sub_a", "sub_b"]) {
+      const heading = nestedHeadings.get(child)!;
+      const childAngle = Math.acos(parent.x * heading.x + parent.y * heading.y + parent.z * heading.z);
+      expect(childAngle).toBeLessThan(radius);
     }
   });
 

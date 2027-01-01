@@ -16,7 +16,7 @@ dataset-xxx/
 
 - Use lowercase ASCII letters, digits, and `_` in IDs. Match each filename to its ID.
 - IDs appear in share URLs. Do not use words that reveal a person's identity or the ending.
-- Do not store character coordinates. The app computes positions from [layout rules](LAYOUT_RULES.en.md).
+- Do not store character coordinates. The app computes positions from [layout rules](LAYOUT_RULES.en.md); 3D placement is display-only.
 
 ## 2. Shared conventions
 

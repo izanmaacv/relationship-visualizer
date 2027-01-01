@@ -1,6 +1,7 @@
 import type { Dataset, DirectionBy } from "../schema/schema.ts";
 import type { Snapshot } from "../time/snapshot.ts";
 import { assignHomes, containerTree, relationsAmong, wholeGroups, type GroupLike } from "./affiliation.ts";
+import { arrangeInLattice, latticeShape, type Cell } from "./lattice.ts";
 import type { LayoutFrame, Point } from "./types.ts";
 
 /** 人物を引き寄せる力。 */
@@ -23,11 +24,19 @@ export interface Block {
   columns: number;
   width: number;
   height: number;
+  zOffset?: number;
+  halfDepth?: number;
 }
 
 interface Placed extends Point {
   width: number;
   height: number;
+}
+
+interface SpatialPlaced extends Placed {
+  z: number;
+  halfDepth: number;
+  depth: number;
 }
 
 interface Slot extends Point {
@@ -43,24 +52,23 @@ const ASPECT = 1.5;
 /** 名前の分だけ下に長いので、丸を枠の中ほどより上に置く */
 const NODE_RAISE = 14;
 const MAX_ORDER_TRIES = 3000;
+export const FRAME_GAP_3D = 80;
 const MAX_SWAP_PASSES = 12;
 const MAX_SWAP_SLOTS = 400;
-/** 3Dで、枠を奥行き方向に離す間隔と、全体の奥行きの上限 */
-export const LEVEL_GAP = 140;
-export const MAX_DEPTH = 2400;
 export const HALF_THICKNESS = 44;
 export const DEPTH_PADDING = 18;
-const NEAR_BOND = 8;
-const FAR_BOND = -4;
+export const NEAR_BOND = 8;
+export const FAR_BOND = -4;
 
 /** 並び順と、枠なら何段目か。level は3Dの前後の位置で、人を直接持つまとまりだけに決める */
 export interface Seat {
   index: number;
   row?: number;
-  level?: number;
+  cell?: Cell;
 }
 
 const orders = new WeakMap<Dataset, Map<DirectionBy, Map<string, Seat>>>();
+const spatialOrders = new WeakMap<Dataset, Map<DirectionBy, { order: Map<string, Seat>; pitches: Map<string, number> }>>();
 
 export interface BoxLayout {
   positions: Map<string, Point>;
@@ -76,6 +84,7 @@ export function boxLayout(
   wholePulls: () => Pulls,
   spatial = false,
 ): BoxLayout {
+  if (spatial) return spatialBoxLayout(dataset, snapshot, by, pulls, wholePulls);
   const people = snapshot.characters.map((c) => c.id).sort();
   const order = orderFor(dataset, by, wholePulls);
   const rank = (id: string) => order.get(id)?.index ?? Infinity;
@@ -89,14 +98,11 @@ export function boxLayout(
   measure(root);
   const placed = place(root);
   const slots = seat(placed, pulls);
-  const depths = spatial ? depthsOf(root, order) : undefined;
-  const levelOf = new Map([...placed.keys()].flatMap((b) => b.people.map((p) => [p, depths?.get(b)?.z] as const)));
   return {
     positions: new Map(
       slots.flatMap(({ person, x, y }) => {
         if (!person) return [];
-        const z = levelOf.get(person);
-        return [[person, z === undefined ? { x, y } : { x, y, z }]];
+        return [[person, { x, y }]];
       }),
     ),
     frames: [...placed]
@@ -108,30 +114,49 @@ export function boxLayout(
         halfWidth: width / 2,
         halfHeight: height / 2,
         depth,
-        ...depths?.get(block),
       })),
   };
 }
 
-/** 3Dの奥行き。人を持つまとまりを1枚ずつ、下の段ほど手前へずらす。上位の枠は中の枠をすべて含む厚さにする。 */
-export function depthsOf(root: Block, order: Map<string, Seat>): Map<Block, { z: number; halfDepth: number }> {
-  const count = 2 * Math.max(...[...order.values()].map((s) => s.level ?? 0)) + 1;
-  const step = Math.min(LEVEL_GAP, MAX_DEPTH / count);
-  const thickness = Math.min(HALF_THICKNESS, step * 0.3);
-  const depths = new Map<Block, { z: number; halfDepth: number }>();
-  const measureDepth = (block: Block): { z: number; halfDepth: number } => {
-    const inner = block.children.map(measureDepth);
-    let depth = { z: (order.get(block.id)?.level ?? 0) * step, halfDepth: thickness };
-    if (inner.length > 0) {
-      const front = Math.max(...inner.map((d) => d.z + d.halfDepth)) + DEPTH_PADDING;
-      const back = Math.min(...inner.map((d) => d.z - d.halfDepth)) - DEPTH_PADDING;
-      depth = { z: (front + back) / 2, halfDepth: (front - back) / 2 };
-    }
-    depths.set(block, depth);
-    return depth;
+function spatialBoxLayout(
+  dataset: Dataset,
+  snapshot: Snapshot,
+  by: Exclude<DirectionBy, "none">,
+  pulls: Pulls,
+  wholePulls: () => Pulls,
+): BoxLayout {
+  const spatial = spatialOrderFor(dataset, by, wholePulls);
+  const rank = (id: string) => spatial.order.get(id)?.index ?? Infinity;
+  const { root } = buildBlocks(
+    snapshot.characters.map((character) => character.id).sort(),
+    snapshot.groups,
+    by,
+  );
+  root.children = root.children.filter((block) => block.id !== "*loners" || block.people.length > 0);
+  visit(root, (block) => {
+    block.children.sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+    block.people.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  });
+  measureSpatialBlocks(root, spatial.order, spatial.pitches, false);
+  const placed = placeSpatial(root, spatial.order, spatial.pitches);
+  const slots = seatSpatial(placed, pulls);
+  return {
+    positions: new Map(
+      slots.flatMap(({ person, x, y, z }) => (person ? [[person, { x, y, z }]] : [])),
+    ),
+    frames: [...placed]
+      .filter(([block]) => block.groupId)
+      .map(([block, at]) => ({
+        groupId: block.groupId!,
+        x: at.x + at.width / 2,
+        y: at.y + at.height / 2,
+        z: at.z,
+        halfWidth: at.width / 2,
+        halfHeight: at.height / 2,
+        halfDepth: at.halfDepth,
+        depth: at.depth,
+      })),
   };
-  measureDepth(root);
-  return depths;
 }
 
 /** 時点を動かしても枠の並びが変わらないよう、全期間のデータから順番と段を決める。 */
@@ -162,14 +187,263 @@ function orderFor(
     measureOne(block);
   };
   sortChildren(root);
-  for (const top of root.children) {
-    const plates: Block[] = [];
-    visit(top, (block) => block.children.length === 0 && plates.push(block));
-    plates.forEach(({ id }, i) => (order.get(id)!.level = i - (plates.length - 1) / 2));
-  }
   seat(place(root), pulls).forEach(({ person }, i) => person && order.set(person, { index: i }));
   cache.set(by, order);
   return order;
+}
+
+function spatialOrderFor(
+  dataset: Dataset,
+  by: Exclude<DirectionBy, "none">,
+  wholePulls: () => Pulls,
+): { order: Map<string, Seat>; pitches: Map<string, number> } {
+  const cache =
+    spatialOrders.get(dataset) ?? new Map<DirectionBy, { order: Map<string, Seat>; pitches: Map<string, number> }>();
+  spatialOrders.set(dataset, cache);
+  const cached = cache.get(by);
+  if (cached) return cached;
+
+  const groups = wholeGroups(dataset);
+  const { root, containers } = buildBlocks(dataset.characters.map((character) => character.id).sort(), groups, by, true);
+  const pulls = wholePulls();
+  const order = new Map<string, Seat>();
+  const arrange = (block: Block): void => {
+    block.children.sort(
+      (a, b) =>
+        Number(a.id === "*loners") - Number(b.id === "*loners") ||
+        a.id.localeCompare(b.id),
+    );
+    block.children.forEach(arrange);
+    if (block.children.length === 0) return;
+    const shape = latticeShape(block.children.length);
+    const ids = block.children.flatMap((child) => (child.groupId ? [child.groupId] : []));
+    const weights = blockPulls(block.children, pulls, relationsAmong(groups, containers, ids));
+    const symmetric = Array.from({ length: block.children.length }, () => new Map<number, number>());
+    weights.pull.forEach((others, index) => {
+      for (const [other, weight] of others) {
+        symmetric[index]!.set(other, weight);
+        symmetric[other]!.set(index, weight);
+      }
+    });
+    const cells = arrangeInLattice(block.children.length, symmetric, weights.centering, shape);
+    block.children.forEach((child, index) => {
+      const cell = cells[index]!;
+      order.set(child.id, {
+        index: cell.layer * shape.cols * shape.rows + cell.row * shape.cols + cell.col,
+        cell,
+      });
+    });
+  };
+  arrange(root);
+  const pitches = new Map<string, number>();
+  measureSpatialBlocks(root, order, pitches, true);
+  const result = { order, pitches };
+  cache.set(by, result);
+  return result;
+}
+
+export function blockPulls(
+  blocks: Block[],
+  { bonds, central }: Pulls,
+  relations: Map<string, "near" | "far">,
+): { pull: Map<number, number>[]; centering: number[]; total: number } {
+  const owner = new Map<string, number>();
+  blocks.forEach((block, index) => visit(block, (nested) => nested.people.forEach((person) => owner.set(person, index))));
+  const pull = blocks.map(() => new Map<number, number>());
+  const add = (a: number, b: number, weight: number) => pull[a]!.set(b, (pull[a]!.get(b) ?? 0) + weight);
+  for (const [person, index] of owner) {
+    for (const [other, strength] of bonds.get(person) ?? []) {
+      const target = owner.get(other);
+      if (target !== undefined && index < target) add(index, target, strength);
+    }
+  }
+  blocks.forEach((a, index) =>
+    blocks.forEach((b, target) => {
+      if (index >= target || !a.groupId || !b.groupId) return;
+      const relation = relations.get([a.groupId, b.groupId].sort().join("|"));
+      if (relation) add(index, target, relation === "near" ? NEAR_BOND : FAR_BOND);
+    }),
+  );
+  const centering = blocks.map(() => 0);
+  for (const [person, index] of owner) centering[index]! += central.get(person) ?? 0;
+  const total = pull.reduce((sum, weights) => sum + [...weights.values()].reduce((a, b) => a + Math.abs(b), 0), 1);
+  return { pull, centering, total };
+}
+
+interface SpatialGrid {
+  cells: Map<Block, Cell>;
+  columns: Map<number, number>;
+  rows: Map<number, number>;
+}
+
+function spatialGrid(block: Block, order: Map<string, Seat>): SpatialGrid {
+  const cells = new Map<Block, Cell>();
+  const columns = new Map<number, number>();
+  const rows = new Map<number, number>();
+  for (const child of block.children) {
+    const cell = order.get(child.id)?.cell;
+    if (!cell) throw new Error(`Missing 3D cell for ${child.id}`);
+    cells.set(child, cell);
+    columns.set(cell.col, Math.max(columns.get(cell.col) ?? 0, child.width));
+    rows.set(cell.row, Math.max(rows.get(cell.row) ?? 0, child.height));
+  }
+  return { cells, columns, rows };
+}
+
+export function measureSpatialBlocks(
+  root: Block,
+  order: Map<string, Seat>,
+  pitches: Map<string, number>,
+  whole: boolean,
+  measureLeaves = true,
+): void {
+  measureSpatialBlock(root, order, pitches, whole, measureLeaves);
+}
+
+function measureSpatialBlock(
+  block: Block,
+  order: Map<string, Seat>,
+  pitches: Map<string, number>,
+  whole: boolean,
+  measureLeaves: boolean,
+): void {
+  if (block.children.length === 0) {
+    if (measureLeaves) measureOne(block);
+    block.zOffset = 0;
+    block.halfDepth = HALF_THICKNESS;
+    return;
+  }
+  block.children.forEach((child) => measureSpatialBlock(child, order, pitches, whole, measureLeaves));
+  const grid = spatialGrid(block, order);
+  const columnWidths = [...grid.columns.values()];
+  const rowHeights = [...grid.rows.values()];
+  block.width = columnWidths.reduce((sum, width) => sum + width, FRAME_GAP_3D * Math.max(0, columnWidths.length - 1));
+  block.height = rowHeights.reduce((sum, height) => sum + height, FRAME_GAP_3D * Math.max(0, rowHeights.length - 1));
+  if (block.groupId) {
+    block.width += 2 * FRAME_PADDING;
+    block.height += 2 * FRAME_PADDING + FRAME_TITLE;
+  }
+
+  const pitch =
+    pitches.get(block.id) ??
+    Math.max(
+      2 * HALF_THICKNESS + 2 * DEPTH_PADDING,
+      block.children.reduce((sum, child) => sum + (child.width + child.height) / 2, 0) / block.children.length,
+      ...block.children.map((child) => child.height + FRAME_GAP_3D + 1),
+      ...block.children.map((child) => 2 * (child.halfDepth ?? HALF_THICKNESS) + 2 * DEPTH_PADDING),
+    );
+  if (whole) pitches.set(block.id, pitch);
+  const layerIds = [...new Set([...grid.cells.values()].map((cell) => cell.layer))].sort((a, b) => a - b);
+  const layerRanks = new Map(layerIds.map((layer, index) => [layer, index]));
+  const offsets = new Map(layerIds.map((layer) => [layer, (layerRanks.get(layer)! - (layerIds.length - 1) / 2) * pitch]));
+  const front = Math.max(
+    ...block.children.map((child) => offsets.get(grid.cells.get(child)!.layer)! + (child.zOffset ?? 0) + (child.halfDepth ?? HALF_THICKNESS)),
+  );
+  const back = Math.min(
+    ...block.children.map((child) => offsets.get(grid.cells.get(child)!.layer)! + (child.zOffset ?? 0) - (child.halfDepth ?? HALF_THICKNESS)),
+  );
+  block.zOffset = (front + back) / 2;
+  block.halfDepth = (front - back) / 2 + (block.groupId ? DEPTH_PADDING : 0);
+}
+
+function placeSpatial(root: Block, order: Map<string, Seat>, pitches: Map<string, number>): Map<Block, SpatialPlaced> {
+  const placed = new Map<Block, SpatialPlaced>();
+  const put = (block: Block, at: Placed, anchorZ: number, depth: number): void => {
+    placed.set(block, {
+      ...at,
+      z: anchorZ + (block.zOffset ?? 0),
+      halfDepth: block.halfDepth ?? HALF_THICKNESS,
+      depth,
+    });
+    if (block.children.length === 0) return;
+    const inner = inside(block, at);
+    const grid = spatialGrid(block, order);
+    const columns = [...grid.columns.keys()].sort((a, b) => a - b);
+    const rows = [...grid.rows.keys()].sort((a, b) => a - b);
+    const left = new Map<number, number>();
+    const top = new Map<number, number>();
+    let x = inner.x;
+    for (const col of columns) {
+      left.set(col, x);
+      x += grid.columns.get(col)! + FRAME_GAP_3D;
+    }
+    let y = inner.y;
+    for (const row of rows) {
+      top.set(row, y);
+      y += grid.rows.get(row)! + FRAME_GAP_3D;
+    }
+    const layerRanks = new Map(
+      [...new Set([...grid.cells.values()].map((cell) => cell.layer))]
+        .sort((a, b) => a - b)
+        .map((layer, index, layers) => [layer, index - (layers.length - 1) / 2]),
+    );
+    const pitch = pitches.get(block.id) ?? 2 * HALF_THICKNESS + 2 * DEPTH_PADDING;
+    for (const child of block.children) {
+      const cell = grid.cells.get(child)!;
+      put(
+        child,
+        {
+          x: left.get(cell.col)!,
+          y: top.get(cell.row)!,
+          width: child.width,
+          height: child.height,
+        },
+        anchorZ + layerRanks.get(cell.layer)! * pitch,
+        depth + Number(!!block.groupId),
+      );
+    }
+  };
+  put(root, { x: -root.width / 2, y: -root.height / 2, width: root.width, height: root.height }, 0, 0);
+  return placed;
+}
+
+function seatSpatial(placed: Map<Block, SpatialPlaced>, { bonds, central }: Pulls): Slot[] {
+  const rooms = [...placed]
+    .filter(([block]) => block.people.length > 0)
+    .map(([block, at]) => {
+      const inner = inside(block, at);
+      const rows = Math.ceil(block.people.length / block.columns);
+      const [width, height] = [inner.width / block.columns, inner.height / rows];
+      return Array.from(
+        { length: rows * block.columns },
+        (_, index): Slot => ({
+          person: block.people[index],
+          x: inner.x + width * ((index % block.columns) + 0.5),
+          y: inner.y + height * (Math.floor(index / block.columns) + 0.5) - NODE_RAISE,
+          z: at.z,
+        }),
+      );
+    });
+  const seats = new Map<string, Slot>();
+  for (const slot of rooms.flat()) if (slot.person) seats.set(slot.person, slot);
+  const costAt = (person: string | undefined, at: Point, partner?: string) => {
+    if (!person) return 0;
+    let sum = (central.get(person) ?? 0) * Math.hypot(at.x, at.y, at.z ?? 0);
+    for (const [other, strength] of bonds.get(person) ?? []) {
+      const seatOf = other === partner ? undefined : seats.get(other);
+      if (seatOf) sum += strength * Math.hypot(at.x - seatOf.x, at.y - seatOf.y, (at.z ?? 0) - (seatOf.z ?? 0));
+    }
+    return sum;
+  };
+  for (let pass = 0, improved = true; improved && pass < MAX_SWAP_PASSES; pass++) {
+    improved = false;
+    for (const room of rooms) {
+      for (let i = 0; i < room.length; i++) {
+        for (let j = i + 1; j < Math.min(room.length, i + MAX_SWAP_SLOTS); j++) {
+          const [a, b] = [room[i]!, room[j]!];
+          if (!a.person && !b.person) continue;
+          const now = costAt(a.person, a, b.person) + costAt(b.person, b, a.person);
+          const then = costAt(a.person, b, b.person) + costAt(b.person, a, a.person);
+          if (then >= now - 1e-6) continue;
+          [a.person, b.person] = [b.person, a.person];
+          if (a.person) seats.set(a.person, a);
+          if (b.person) seats.set(b.person, b);
+          improved = true;
+        }
+      }
+    }
+  }
+  return rooms.flat();
 }
 
 /** everything を付けると、人のいないまとまりも含める。どの時点でも段と順番が決まっているようにするため。 */
@@ -317,29 +591,10 @@ function inside(block: Block, { x, y, width, height }: Placed): Placed {
 /** 関係の強い枠同士と同盟を近く、敵対を遠く、軸の人物や関係の多い人を中央寄りにする順番を探す。 */
 export function bestOrder(
   blocks: Block[],
-  { bonds, central }: Pulls,
+  pulls: Pulls,
   relations: Map<string, "near" | "far">,
 ): Block[] {
-  const owner = new Map<string, number>();
-  blocks.forEach((block, i) => visit(block, (b) => b.people.forEach((p) => owner.set(p, i))));
-  const pull = blocks.map(() => new Map<number, number>());
-  const add = (a: number, b: number, weight: number) => pull[a]!.set(b, (pull[a]!.get(b) ?? 0) + weight);
-  for (const [person, i] of owner) {
-    for (const [other, strength] of bonds.get(person) ?? []) {
-      const j = owner.get(other);
-      if (j !== undefined && i < j) add(i, j, strength);
-    }
-  }
-  blocks.forEach((a, i) =>
-    blocks.forEach((b, j) => {
-      if (i >= j || !a.groupId || !b.groupId) return;
-      const relation = relations.get([a.groupId, b.groupId].sort().join("|"));
-      if (relation) add(i, j, relation === "near" ? NEAR_BOND : FAR_BOND);
-    }),
-  );
-  const centering = blocks.map(() => 0);
-  for (const [person, i] of owner) centering[i]! += central.get(person) ?? 0;
-  const total = pull.reduce((sum, m) => sum + [...m.values()].reduce((a, b) => a + Math.abs(b), 0), 1);
+  const { pull, centering, total } = blockPulls(blocks, pulls, relations);
 
   const index = new Map(blocks.map((b, i) => [b, i]));
   const cost = (order: Block[]) => {

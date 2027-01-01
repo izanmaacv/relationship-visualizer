@@ -77,7 +77,8 @@ The app version, `APP_VERSION` (semver), and data format version, `FORMAT_VERSIO
 
 | Tool | Supported data formats |
 |---|---|
-| `1.2.0 and later` | `0.1` (legacy), `1.0`, `1.1` |
+| `1.3.0 and later` | `0.1` (legacy), `1.0`, `1.1` |
+| `1.2.0` | `0.1` (legacy), `1.0`, `1.1` |
 | `1.1.0` | `0.1` (legacy), `1.0` |
 
 - Run `node tools/dataset.mjs version` to see both versions.

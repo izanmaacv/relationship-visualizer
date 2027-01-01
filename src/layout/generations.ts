@@ -3,13 +3,18 @@ import { upperEndpoint } from "../schema/relationTypes.ts";
 import { isActive, type Snapshot } from "../time/snapshot.ts";
 import { createTimeScale } from "../time/timeScale.ts";
 import { assignHomes, containerTree, pathToTop, relationsAmong, wholeGroups } from "./affiliation.ts";
+import { arrangeInLattice, latticeShape, type Cell } from "./lattice.ts";
 import {
   bestOrder,
+  blockPulls,
   buildBlocks,
-  depthsOf,
+  DEPTH_PADDING,
   FRAME_GAP,
+  FRAME_GAP_3D,
   FRAME_PADDING,
   FRAME_TITLE,
+  HALF_THICKNESS,
+  measureSpatialBlocks,
   visit,
   type Block,
   type Pulls,
@@ -31,11 +36,14 @@ interface WholeOrder {
   children: Map<string, string[]>;
   people: Map<string, number>;
   levels: Map<string, number>;
+  cells?: Map<string, Seat>;
+  pitches?: Map<string, number>;
 }
 
 interface Column {
   left: number;
   right: number;
+  z?: number;
 }
 
 interface Span {
@@ -211,7 +219,8 @@ export function generationLayout(
   const lineage = settings.network.lineage;
   const lineageTypes = new Set(lineage);
   const generations = generationNumbers(dataset, lineage);
-  const order = orderFor(dataset, by, pulls, generations, lineage);
+  const spatial = view.dimensions === 3;
+  const order = orderFor(dataset, by, pulls, generations, lineage, spatial);
   const visibleGenerations = [...new Set(snapshot.characters.map((person) => generations.get(person.id) ?? 0))].sort(
     (a, b) => a - b,
   );
@@ -226,6 +235,7 @@ export function generationLayout(
     groups,
     by,
   );
+  if (spatial) root.children = root.children.filter((block) => block.id !== "*loners" || block.people.length > 0);
   applyBlockOrder(root, order.children);
 
   const spouses = spouseAdjacency(snapshot.relations);
@@ -263,7 +273,8 @@ export function generationLayout(
     unitsByBlock.set(block.id, rows);
   }
   measureBlocks(root, unitsByBlock);
-  const columns = columnsOf(root);
+  if (spatial) measureSpatialBlocks(root, order.cells!, order.pitches!, false, false);
+  const columns = spatial ? columnsOfSpatial(root, order.cells!, order.pitches!) : columnsOf(root);
   const parents = new Map<string, string[]>();
   for (const relation of snapshot.relations) {
     if (!lineageTypes.has(relation.type)) continue;
@@ -272,14 +283,10 @@ export function generationLayout(
     parents.set(lower, [...(parents.get(lower) ?? []), upper]);
   }
   placeVisibleRows(leafBlocks, unitsByBlock, columns, people, rowOfPerson, parents);
-  const spatial = view.dimensions === 3;
-  const depthOrder = new Map<string, Seat>(
-    [...order.levels].map(([id, level]) => [id, { index: 0, level }]),
-  );
-  const depths = spatial ? depthsOf(root, depthOrder) : undefined;
-  if (depths) {
+  const depths = spatial ? spatialDepths(root, columns) : undefined;
+  if (spatial) {
     for (const [id, placement] of blockOfPerson) {
-      people.get(id)!.z = placement.insideFrame ? depths.get(placement.block)?.z ?? 0 : 0;
+      people.get(id)!.z = columns.get(placement.block.id)?.z ?? 0;
     }
   }
 
@@ -464,8 +471,9 @@ function orderFor(
   pulls: Pulls,
   generations: Map<string, number>,
   lineage: readonly string[],
+  spatial = false,
 ): WholeOrder {
-  const key = JSON.stringify([by, lineage]);
+  const key = JSON.stringify([by, lineage, spatial]);
   const cached = orderCache.get(dataset)?.get(key);
   if (cached) return cached;
   const groups = wholeGroups(dataset);
@@ -501,17 +509,52 @@ function orderFor(
   });
   measureBlocks(root, unitsByBlock, rowRank);
   const childOrder = new Map<string, string[]>();
+  const cells = spatial ? new Map<string, Seat>() : undefined;
+  const pitches = spatial ? new Map<string, number>() : undefined;
   const orderBlocks = (block: Block) => {
+    if (spatial) {
+      block.children.sort(
+        (a, b) =>
+          Number(a.id === "*loners") - Number(b.id === "*loners") ||
+          a.id.localeCompare(b.id),
+      );
+    }
     for (const child of block.children) orderBlocks(child);
     block.children.forEach((child) => (child.row = 0));
-    if (block.children.length > 1) {
+    if (spatial && block.children.length > 0) {
+      const childIds = block.children.flatMap((child) => (child.groupId ? [child.groupId] : []));
+      const shape = latticeShape(block.children.length, true);
+      const weights = blockPulls(block.children, pulls, relationsAmong(groups, containers, childIds));
+      const symmetric = Array.from({ length: block.children.length }, () => new Map<number, number>());
+      weights.pull.forEach((others, index) => {
+        for (const [other, weight] of others) {
+          symmetric[index]!.set(other, weight);
+          symmetric[other]!.set(index, weight);
+        }
+      });
+      const assigned = arrangeInLattice(block.children.length, symmetric, weights.centering, shape);
+      block.children.forEach((child, index) => {
+        const cell = assigned[index]!;
+        cells!.set(child.id, {
+          index: cell.layer * shape.cols + cell.col,
+          cell,
+        });
+      });
+      block.children.sort(
+        (a, b) =>
+          (cells!.get(a.id)?.index ?? Number.MAX_SAFE_INTEGER) -
+            (cells!.get(b.id)?.index ?? Number.MAX_SAFE_INTEGER) ||
+          a.id.localeCompare(b.id),
+      );
+    } else if (block.children.length > 1) {
       const childIds = block.children.flatMap((child) => (child.groupId ? [child.groupId] : []));
       block.children = bestOrder(block.children, pulls, relationsAmong(groups, containers, childIds));
     }
     childOrder.set(block.id, block.children.map((child) => child.id));
   };
   orderBlocks(root);
-  const columns = columnsOf(root);
+  if (spatial) measureSpatialBlocks(root, cells!, pitches!, true, false);
+  const columns = spatial ? columnsOfSpatial(root, cells!, pitches!) : columnsOf(root);
   const x = new Map<string, number>();
   for (const generation of rawRows) placeWholeRow(generation, unitsByBlock, columns, nodes, x);
 
@@ -557,7 +600,12 @@ function orderFor(
     visit(top, (block) => block.children.length === 0 && plates.push(block));
     plates.forEach(({ id }, index) => levels.set(id, index - (plates.length - 1) / 2));
   }
-  const result = { children: childOrder, people: peopleOrder, levels };
+  const result = {
+    children: childOrder,
+    people: peopleOrder,
+    levels,
+    ...(spatial ? { cells, pitches } : {}),
+  };
   const cache = orderCache.get(dataset) ?? new Map<string, WholeOrder>();
   orderCache.set(dataset, cache);
   cache.set(key, result);
@@ -622,6 +670,58 @@ function columnsOf(root: Block): Map<string, Column> {
   };
   place(root, -root.width / 2);
   return columns;
+}
+
+function columnsOfSpatial(root: Block, cells: Map<string, Seat>, pitches: Map<string, number>): Map<string, Column> {
+  const columns = new Map<string, Column>();
+  const place = (block: Block, left: number, anchorZ: number) => {
+    const pad = block.groupId ? FRAME_PADDING : 0;
+    const innerLeft = left + pad;
+    const innerRight = left + block.width - pad;
+    columns.set(block.id, { left: innerLeft, right: innerRight, z: anchorZ });
+    if (block.children.length === 0) return;
+    const cellOf = (child: Block): Cell => {
+      const cell = cells.get(child.id)?.cell;
+      if (!cell) throw new Error(`Missing 3D generation cell for ${child.id}`);
+      return cell;
+    };
+    const widths = new Map<number, number>();
+    for (const child of block.children) {
+      const col = cellOf(child).col;
+      widths.set(col, Math.max(widths.get(col) ?? 0, child.width));
+    }
+    const colLeft = new Map<number, number>();
+    let x = innerLeft;
+    const cols = [...widths.keys()].sort((a, b) => a - b);
+    for (const col of cols) {
+      colLeft.set(col, x);
+      x += widths.get(col)! + FRAME_GAP_3D;
+    }
+    const layers = [...new Set(block.children.map((child) => cellOf(child).layer))].sort((a, b) => a - b);
+    const layerRank = new Map(layers.map((layer, index) => [layer, index - (layers.length - 1) / 2]));
+    const pitch = pitches.get(block.id) ?? 2 * HALF_THICKNESS + 2 * DEPTH_PADDING;
+    for (const child of block.children) {
+      const cell = cellOf(child);
+      place(child, colLeft.get(cell.col)!, anchorZ + layerRank.get(cell.layer)! * pitch);
+    }
+  };
+  place(root, -root.width / 2, 0);
+  return columns;
+}
+
+function spatialDepths(
+  root: Block,
+  columns: Map<string, Column>,
+): Map<Block, { z: number; halfDepth: number }> {
+  const depths = new Map<Block, { z: number; halfDepth: number }>();
+  visit(root, (block) => {
+    if (!block.groupId) return;
+    depths.set(block, {
+      z: (columns.get(block.id)?.z ?? 0) + (block.zOffset ?? 0),
+      halfDepth: block.halfDepth ?? 44,
+    });
+  });
+  return depths;
 }
 
 function placeWholeRow(

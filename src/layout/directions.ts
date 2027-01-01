@@ -2,10 +2,18 @@ import type { Dataset, GroupBy } from "../schema/schema.ts";
 import { createTimeScale } from "../time/timeScale.ts";
 import { assignHomes, containerTree, pathToTop, relationsAmong, wholeGroups } from "./affiliation.ts";
 import type { Containers, GroupLike } from "./affiliation.ts";
+import { FAR_BOND, NEAR_BOND, type Pulls } from "./boxes.ts";
+import { fibonacciSphere } from "./spheres.ts";
 
 interface Slot {
   id: string;
   size: number;
+}
+
+interface Heading {
+  x: number;
+  y: number;
+  z: number;
 }
 
 /**
@@ -47,6 +55,166 @@ export function groupDirections(dataset: Dataset, groupBy: GroupBy): Map<string,
   };
   divide(null, -Math.PI, 2 * Math.PI);
   return directions;
+}
+
+export function groupHeadings3d(dataset: Dataset, groupBy: GroupBy, pulls: Pulls): Map<string, Heading> {
+  const groups = wholeGroups(dataset);
+  const containers = containerTree(groups, groupBy);
+  const residents = new Map<string, Set<string>>();
+  const total = new Map<string, Set<string>>();
+  const add = (index: Map<string, Set<string>>, group: string, person: string) =>
+    index.set(group, (index.get(group) ?? new Set()).add(person));
+  for (const [person, home] of everyHome(dataset, groups, groupBy, containers)) {
+    add(residents, home, person);
+    for (const id of pathToTop(home, containers)) add(total, id, person);
+  }
+
+  const top = [...containers].filter(([, parent]) => parent === null).map(([id]) => id).sort();
+  const sizes = new Map([...containers.keys()].map((id) => [id, 1 + (total.get(id)?.size ?? 0)]));
+  const topTotal = top.reduce((sum, id) => sum + sizes.get(id)!, 0);
+  const headings = new Map<string, Heading>();
+  if (top.length === 0) return headings;
+
+  const topRelations = relationsAmong(groups, containers, top);
+  const topWeights = groupWeights(top, top.map((id) => total.get(id) ?? new Set()), topRelations, pulls);
+  const topPoints = assignSphere(top.length, fibonacciSphere(top.length), topWeights);
+  const topAreas = new Map(top.map((id) => [id, sizes.get(id)! / topTotal]));
+  top.forEach((id, index) => {
+    const heading = topPoints[index]!;
+    headings.set(id, heading);
+    placeChildren(id, topAreas.get(id)!, capAngle(topAreas.get(id)!, top.length), heading);
+  });
+
+  function placeChildren(parent: string, area: number, cap: number, heading: Heading) {
+    const children = [...containers].filter(([, candidate]) => candidate === parent).map(([id]) => id).sort();
+    if (children.length === 0) return;
+    const own = residents.get(parent) ?? new Set<string>();
+    const members = children.map((id) => total.get(id) ?? new Set<string>());
+    const ids = [parent, ...children];
+    const relations = relationsAmong(groups, containers, ids);
+    const weights = groupWeights(children, members, relations, pulls);
+    const fixedLinks = children.map((id, index) => ({
+      item: index,
+      heading,
+      weight: personBond(own, total.get(id) ?? new Set(), pulls) + relationWeight(relations, parent, id),
+    }));
+    const points = spiral(heading, cap, children.length);
+    const assigned = assignSphere(children.length, points, weights, fixedLinks);
+    const ownSize = own.size > 0 ? 1 + own.size : 0;
+    const childTotal = children.reduce((sum, id) => sum + sizes.get(id)!, 0);
+    const denominator = ownSize + childTotal;
+    children.forEach((id, index) => {
+      const fraction = area * (sizes.get(id)! / denominator);
+      const childHeading = assigned[index]!;
+      headings.set(id, childHeading);
+      placeChildren(id, fraction, capAngle(fraction, children.length + Number(ownSize > 0)), childHeading);
+    });
+  }
+
+  return headings;
+}
+
+function groupWeights(
+  ids: string[],
+  members: Set<string>[],
+  relations: Map<string, "near" | "far">,
+  pulls: Pulls,
+): number[][] {
+  return ids.map((id, index) =>
+    ids.map((other, target) =>
+      target <= index ? 0 : personBond(members[index]!, members[target]!, pulls) + relationWeight(relations, id, other),
+    ),
+  );
+}
+
+function personBond(a: Set<string>, b: Set<string>, pulls: Pulls): number {
+  let sum = 0;
+  for (const person of a) {
+    for (const [other, weight] of pulls.bonds.get(person) ?? []) {
+      if (b.has(other)) sum += weight;
+    }
+  }
+  return sum;
+}
+
+function relationWeight(relations: Map<string, "near" | "far">, a: string, b: string): number {
+  const relation = relations.get([a, b].sort().join("|"));
+  return relation === "near" ? NEAR_BOND : relation === "far" ? FAR_BOND : 0;
+}
+
+function assignSphere(
+  count: number,
+  points: Heading[],
+  weights: number[][],
+  fixed: { item: number; heading: Heading; weight: number }[] = [],
+): Heading[] {
+  let best = Array.from({ length: count }, (_, index) => index);
+  const cost = (assignment: number[]) => {
+    let sum = 0;
+    for (let first = 0; first < count; first++) {
+      for (let second = first + 1; second < count; second++) {
+        sum += weights[first]![second]! * angle(points[assignment[first]!]!, points[assignment[second]!]!);
+      }
+    }
+    for (const link of fixed) {
+      sum += link.weight * angle(points[assignment[link.item]!]!, link.heading);
+    }
+    return sum;
+  };
+  let bestCost = cost(best);
+  let tries = 0;
+  for (let improved = true; improved && tries < 3000; ) {
+    improved = false;
+    for (let first = 0; first < count; first++) {
+      for (let second = first + 1; second < count && tries < 3000; second++, tries++) {
+        const next = [...best];
+        [next[first], next[second]] = [next[second]!, next[first]!];
+        const nextCost = cost(next);
+        if (nextCost >= bestCost - 1e-9) continue;
+        [best, bestCost, improved] = [next, nextCost, true];
+      }
+    }
+  }
+  return best.map((index) => points[index]!);
+}
+
+function capAngle(fraction: number, count: number): number {
+  const angle = Math.acos(Math.max(-1, Math.min(1, 1 - 2 * fraction)));
+  return count >= 2 ? Math.min(Math.PI / 2, angle) : angle;
+}
+
+function spiral(center: Heading, cap: number, count: number): Heading[] {
+  const reference = Math.abs(center.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+  const tangent = normalize({
+    x: reference.y * center.z - reference.z * center.y,
+    y: reference.z * center.x - reference.x * center.z,
+    z: reference.x * center.y - reference.y * center.x,
+  });
+  const bitangent = {
+    x: center.y * tangent.z - center.z * tangent.y,
+    y: center.z * tangent.x - center.x * tangent.z,
+    z: center.x * tangent.y - center.y * tangent.x,
+  };
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  return Array.from({ length: count }, (_, index) => {
+    const polar = 0.8 * cap * Math.sqrt((index + 0.5) / count);
+    const azimuth = index * golden;
+    const sin = Math.sin(polar);
+    return normalize({
+      x: center.x * Math.cos(polar) + sin * (Math.cos(azimuth) * tangent.x + Math.sin(azimuth) * bitangent.x),
+      y: center.y * Math.cos(polar) + sin * (Math.cos(azimuth) * tangent.y + Math.sin(azimuth) * bitangent.y),
+      z: center.z * Math.cos(polar) + sin * (Math.cos(azimuth) * tangent.z + Math.sin(azimuth) * bitangent.z),
+    });
+  });
+}
+
+function angle(a: Heading, b: Heading): number {
+  return Math.acos(Math.max(-1, Math.min(1, a.x * b.x + a.y * b.y + a.z * b.z)));
+}
+
+function normalize(point: Heading): Heading {
+  const length = Math.hypot(point.x, point.y, point.z);
+  return { x: point.x / length, y: point.y / length, z: point.z / length };
 }
 
 /** 各時点での所属先をすべて挙げる。移籍した人は、移籍前と移籍後の両方に数える。 */
