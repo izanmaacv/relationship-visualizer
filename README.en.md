@@ -44,7 +44,20 @@ VITE_DEFAULT_DATA=owner/repository
 
 Vite applies this at build time. If unset, the app uses `izanmaacv/dataset-european-royalty`; set `VITE_DEFAULT_DATA=` for an empty start screen. Showing the default does not add `?data=` to the address.
 
-Start from the [dataset-template](https://github.com/izanmaacv/dataset-template). A complete example is [dataset-european-royalty](https://github.com/izanmaacv/dataset-european-royalty).
+Start from the [dataset-template](https://github.com/izanmaacv/dataset-template).
+
+## Sample datasets
+
+The tool holds no data. Each sample lives in its own repository and opens through `?data=`. The Harry Potter, Ascendance of a Bookworm, and Star Wars datasets are unofficial fan data; all rights to the works belong to their owners.
+
+| Work | Scope | People | Data | Viewer |
+|---|---|---|---|---|
+| European royalty | 1485–1558 | 32 | [dataset-european-royalty](https://github.com/izanmaacv/dataset-european-royalty) | [Open](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-european-royalty@v1.0) |
+| Harry Potter (films) | 8 films | 46 | [dataset-harry-potter-films](https://github.com/izanmaacv/dataset-harry-potter-films) | [Open](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-harry-potter-films@v1.0) |
+| Ascendance of a Bookworm | Light novels, Parts 1–5 | 47 | [dataset-ascendance-of-a-bookworm](https://github.com/izanmaacv/dataset-ascendance-of-a-bookworm) | [Open](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-ascendance-of-a-bookworm@v1.0) |
+| Star Wars | Episodes I–IX (release order) | 46 | [dataset-star-wars](https://github.com/izanmaacv/dataset-star-wars) | [Open](https://relationship-visualizer.izanma-acv.workers.dev/?data=izanmaacv/dataset-star-wars@v1.0) |
+
+Find more datasets under the GitHub topic [relationship-visualizer-dataset](https://github.com/topics/relationship-visualizer-dataset).
 
 ## Link to a selected work
 
@@ -94,7 +107,7 @@ Run `npm run build && npx wrangler dev` locally to test the same serving setup.
 | Dataset creation | Repository |
 |---|---|
 | Start from a template | [dataset-template](https://github.com/izanmaacv/dataset-template) |
-| Full example | [dataset-european-royalty](https://github.com/izanmaacv/dataset-european-royalty) |
+| Full example | [Sample datasets](#sample-datasets) |
 
 - [Data authoring](DATA_SCHEMA.en.md)
 - [Layout rules](LAYOUT_RULES.en.md)
