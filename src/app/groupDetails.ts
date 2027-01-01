@@ -28,6 +28,7 @@ export function groupDetails(
   meta: Meta,
   groupBy: GroupBy,
   id: string,
+  shown: ReadonlySet<string>,
 ): GroupDetails | undefined {
   const region = layout.regions.find((item) => item.groupId === id);
   if (!region) return undefined;
@@ -37,6 +38,7 @@ export function groupDetails(
   const ranks = new Map(meta.ranks?.map((rank) => [rank.id, rank.order]));
   const members = snapshot.characters
     .filter((person) => {
+      if (!shown.has(person.id)) return false;
       const home = homes.get(person.id);
       return region.unassigned ? home === undefined : home !== undefined && pathToTop(home, containers).includes(id);
     })

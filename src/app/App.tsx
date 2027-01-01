@@ -375,7 +375,7 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   };
   const selectedGroupDetails =
     view && mode === "faction" && selectedGroup
-      ? groupDetails(view.snapshot, view.layout, meta, groupBy, selectedGroup)
+      ? groupDetails(view.snapshot, view.layout, meta, groupBy, selectedGroup, filtered ?? new Set())
       : undefined;
 
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
