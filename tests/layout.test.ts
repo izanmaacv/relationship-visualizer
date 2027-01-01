@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arrowEnd } from "../src/app/style.ts";
-import { assignHomes, containerTree } from "../src/layout/affiliation.ts";
+import { assignHomes, containerTree, pathToTop } from "../src/layout/affiliation.ts";
 import { NODE_RADIUS, overlap } from "../src/layout/box.ts";
 import { groupDirections, groupHeadings3d } from "../src/layout/directions.ts";
 import { egoLayout } from "../src/layout/ego.ts";
@@ -78,6 +78,38 @@ function reparentingDataset(): Dataset {
       { id: "parent_a", from: "vol1", to: "vol2" },
       { id: "parent_b", from: "vol3" },
     ]),
+  ];
+  return data;
+}
+
+function asymmetricNestedDataset(): Dataset {
+  const data = groupingDataset();
+  const group = (
+    id: string,
+    category: "nation" | "house" | "organization",
+    parent: string | undefined,
+    people: string[],
+  ): Dataset["groups"][number] => ({
+    ...structuredClone(data.groups[0]!),
+    id,
+    category,
+    members: people.map((person) => ({ id: person })),
+    belongs_to: parent ? [{ id: parent }] : [],
+    relations: [],
+  });
+  data.groups = [
+    group("root_a", "nation", undefined, ["p0", "p1"]),
+    group("root_b", "nation", undefined, ["p2", "p3"]),
+    group("root_c", "nation", undefined, ["p4", "p5"]),
+    group("root_d", "nation", undefined, ["p6", "p7"]),
+    group("branch", "house", "root_a", ["p8", "p9"]),
+    group("side_a", "house", "root_a", ["p10"]),
+    group("side_b", "house", "root_a", ["p11"]),
+    group("side_c", "house", "root_a", ["p12"]),
+    group("leaf_a", "organization", "branch", ["p13"]),
+    group("leaf_b", "organization", "branch", ["p14"]),
+    group("leaf_c", "organization", "branch", ["p15"]),
+    group("deep", "organization", "leaf_a", []),
   ];
   return data;
 }
@@ -1122,6 +1154,32 @@ describe("3D", () => {
             expect(intersects, `${a.groupId}×${b.groupId} at ${time}`).toBe(false);
           }
         });
+      }
+    }
+  });
+
+  it.each(["boxes", "generations"] as const)("%sでは人が非祖先の3D枠に入らない", (arrangement) => {
+    for (const dataset of [crowns, buildExample("ash-tower"), asymmetricNestedDataset()]) {
+      for (const time of createTimeScale(dataset.meta).points.map((point) => point.value)) {
+        const { snapshot, layout: result } = spatial({ mode: "network", time, arrangement }, dataset);
+        const containers = containerTree(snapshot.groups, "nation");
+        const homes = assignHomes(snapshot.groups, "nation", containers);
+        for (const node of result.nodes) {
+          const home = homes.get(node.id);
+          if (!home) continue;
+          const ancestors = new Set(home ? pathToTop(home, containers) : []);
+          for (const frame of result.frames ?? []) {
+            if (ancestors.has(frame.groupId)) continue;
+            const inside =
+              node.x >= frame.x - frame.halfWidth &&
+              node.x <= frame.x + frame.halfWidth &&
+              node.y >= frame.y - frame.halfHeight &&
+              node.y <= frame.y + frame.halfHeight &&
+              node.z! >= frame.z! - frame.halfDepth! &&
+              node.z! <= frame.z! + frame.halfDepth!;
+            expect(inside, `${arrangement}/${time}/${node.id}/${frame.groupId}`).toBe(false);
+          }
+        }
       }
     }
   });

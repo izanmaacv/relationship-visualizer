@@ -26,6 +26,7 @@ export interface Block {
   height: number;
   zOffset?: number;
   halfDepth?: number;
+  layerPitch?: number;
 }
 
 interface Placed extends Point {
@@ -348,14 +349,18 @@ function measureSpatialBlock(
     block.height += 2 * FRAME_PADDING + FRAME_TITLE;
   }
 
-  const pitch =
-    pitches.get(block.id) ??
-    Math.max(
-      2 * HALF_THICKNESS + 2 * DEPTH_PADDING,
-      block.children.reduce((sum, child) => sum + (child.width + child.height) / 2, 0) / block.children.length,
-      ...block.children.map((child) => child.height + FRAME_GAP_3D + 1),
-      ...block.children.map((child) => 2 * (child.halfDepth ?? HALF_THICKNESS) + 2 * DEPTH_PADDING),
-    );
+  const pitchFloor = Math.max(
+    2 * HALF_THICKNESS + 2 * DEPTH_PADDING,
+    block.children.reduce((sum, child) => sum + (child.width + child.height) / 2, 0) / block.children.length,
+    ...block.children.map((child) => child.height + FRAME_GAP_3D + 1),
+    2 *
+      Math.max(
+        ...block.children.map((child) => Math.abs(child.zOffset ?? 0) + (child.halfDepth ?? HALF_THICKNESS)),
+      ) +
+      2 * DEPTH_PADDING,
+  );
+  const pitch = Math.max(pitches.get(block.id) ?? 0, pitchFloor);
+  block.layerPitch = pitch;
   if (whole) pitches.set(block.id, pitch);
   const layerIds = [...new Set([...grid.cells.values()].map((cell) => cell.layer))].sort((a, b) => a - b);
   const layerRanks = new Map(layerIds.map((layer, index) => [layer, index]));
@@ -401,7 +406,7 @@ function placeSpatial(root: Block, order: Map<string, Seat>, pitches: Map<string
         .sort((a, b) => a - b)
         .map((layer, index, layers) => [layer, index - (layers.length - 1) / 2]),
     );
-    const pitch = pitches.get(block.id) ?? 2 * HALF_THICKNESS + 2 * DEPTH_PADDING;
+    const pitch = block.layerPitch ?? pitches.get(block.id) ?? 2 * HALF_THICKNESS + 2 * DEPTH_PADDING;
     for (const child of block.children) {
       const cell = grid.cells.get(child)!;
       put(

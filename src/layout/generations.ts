@@ -697,7 +697,7 @@ function columnsOfSpatial(root: Block, cells: Map<string, Seat>, pitches: Map<st
     }
     const layers = [...new Set(block.children.map((child) => cellOf(child).layer))].sort((a, b) => a - b);
     const layerRank = new Map(layers.map((layer, index) => [layer, index - (layers.length - 1) / 2]));
-    const pitch = pitches.get(block.id) ?? 2 * HALF_THICKNESS + 2 * DEPTH_PADDING;
+    const pitch = block.layerPitch ?? pitches.get(block.id) ?? 2 * HALF_THICKNESS + 2 * DEPTH_PADDING;
     for (const child of block.children) {
       const cell = cellOf(child);
       place(child, colLeft.get(cell.col)!, anchorZ + layerRank.get(cell.layer)! * pitch);
