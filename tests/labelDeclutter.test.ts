@@ -60,6 +60,16 @@ describe("pickLabels", () => {
     ];
     expect(pickLabels([candidate], bounds, fixed)).toEqual(new Map());
   });
+
+  it("uses an alternative's own size for bounds and overlap", () => {
+    const candidate = {
+      ...box("small", 0),
+      halfWidth: 20,
+      alternatives: [{ x: 45, y: 0, halfWidth: 4 }],
+    };
+    const fixed = [{ x: 0, y: 0, halfWidth: 20, top: 5, bottom: 5 }];
+    expect(pickLabels([candidate], bounds, fixed)).toEqual(new Map([["small", 1]]));
+  });
 });
 
 describe("groupRelationNames", () => {

@@ -6,7 +6,13 @@ export interface LabelBox {
   top: number;
   bottom: number;
   priority: number;
-  alternatives?: readonly { x: number; y: number }[];
+  alternatives?: readonly {
+    x: number;
+    y: number;
+    halfWidth?: number;
+    top?: number;
+    bottom?: number;
+  }[];
 }
 
 interface Rectangle {
@@ -43,17 +49,29 @@ export function pickLabels(
   );
 
   for (const box of sorted) {
-    const positions = [{ x: box.x, y: box.y }, ...(box.alternatives ?? [])];
+    const positions = [
+      { x: box.x, y: box.y },
+      ...(box.alternatives ?? []),
+    ];
     for (const [index, position] of positions.entries()) {
+      const halfWidth = position.halfWidth ?? box.halfWidth;
+      const top = position.top ?? box.top;
+      const bottom = position.bottom ?? box.bottom;
       if (
-        position.x - box.halfWidth < -bounds.halfWidth ||
-        position.x + box.halfWidth > bounds.halfWidth ||
-        position.y - box.top < -bounds.halfHeight ||
-        position.y + box.bottom > bounds.halfHeight
+        position.x - halfWidth < -bounds.halfWidth ||
+        position.x + halfWidth > bounds.halfWidth ||
+        position.y - top < -bounds.halfHeight ||
+        position.y + bottom > bounds.halfHeight
       ) {
         continue;
       }
-      const area = rectangle({ ...box, ...position });
+      const area = rectangle({
+        x: position.x,
+        y: position.y,
+        halfWidth,
+        top,
+        bottom,
+      });
       if (occupied.some((other) => overlaps(area, other))) continue;
       kept.set(box.id, index);
       occupied.push(area);
