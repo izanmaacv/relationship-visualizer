@@ -58,7 +58,7 @@ function groupingDataset(): Dataset {
 
 function reparentingDataset(): Dataset {
   const data = groupingDataset();
-  data.characters = data.characters.slice(0, 8);
+  data.characters = data.characters.slice(0, 10);
   const group = (
     id: string,
     category: "nation" | "house",
@@ -73,14 +73,25 @@ function reparentingDataset(): Dataset {
     relations: [],
   });
   data.groups = [
-    group("parent_a", "nation", ["p0", "p1"]),
-    group("parent_b", "nation", ["p2", "p3"]),
-    group("changing", "house", ["p4", "p5"], [
+    group("parent_a", "nation", []),
+    group("parent_b", "nation", ["p0", "p1"]),
+    group("parent_c", "nation", []),
+    group("parent_d", "nation", []),
+    group("parent_e", "nation", []),
+    group("changing_a", "house", ["p2", "p3"], [
       { id: "parent_a", from: "vol1", to: "vol2" },
       { id: "parent_b", from: "vol3" },
     ]),
-    group("changing_b", "house", ["p6", "p7"], [
-      { id: "parent_a", from: "vol1", to: "vol2" },
+    group("changing_b", "house", ["p4", "p5"], [
+      { id: "parent_c", from: "vol1", to: "vol2" },
+      { id: "parent_b", from: "vol3" },
+    ]),
+    group("changing_c", "house", ["p6", "p7"], [
+      { id: "parent_d", from: "vol1", to: "vol2" },
+      { id: "parent_b", from: "vol3" },
+    ]),
+    group("changing_d", "house", ["p8", "p9"], [
+      { id: "parent_e", from: "vol1", to: "vol2" },
       { id: "parent_b", from: "vol3" },
     ]),
   ];
@@ -1168,14 +1179,20 @@ describe("3D", () => {
             .filter((group) => group.parents.includes("parent_b") && !cachedChildren.has(group.id))
             .map((group) => group.id)
             .sort();
-          expect(uncachedByParentB, `generations/${time}/parent_b cache`).toEqual(["changing", "changing_b"]);
-          const a = frames.get("changing")!;
-          const b = frames.get("changing_b")!;
-          const intersects =
-            Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth - 1e-8 &&
-            Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight - 1e-8 &&
-            Math.abs(a.z! - b.z!) < a.halfDepth! + b.halfDepth! - 1e-8;
-          expect(intersects, `generations/${time}/changing×changing_b`).toBe(false);
+          const changing = ["changing_a", "changing_b", "changing_c", "changing_d"];
+          expect(uncachedByParentB, `generations/${time}/parent_b cache`).toEqual(changing);
+        }
+        if (time >= 3) {
+          const changing = ["changing_a", "changing_b", "changing_c", "changing_d"].map((id) => frames.get(id)!);
+          for (const [index, a] of changing.entries()) {
+            for (const b of changing.slice(index + 1)) {
+              const intersects =
+                Math.abs(a.x - b.x) < a.halfWidth + b.halfWidth - 1e-8 &&
+                Math.abs(a.y - b.y) < a.halfHeight + b.halfHeight - 1e-8 &&
+                Math.abs(a.z! - b.z!) < a.halfDepth! + b.halfDepth! - 1e-8;
+              expect(intersects, `${arrangement}/${time}/${a.groupId}×${b.groupId}`).toBe(false);
+            }
+          }
         }
       }
     }
