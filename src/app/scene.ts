@@ -545,25 +545,32 @@ export class SpaceScene {
         };
       });
       regionAnchors.set(region.groupId, candidates);
-      const size = candidates.find(({ box }) => box)?.box;
-      if (!size) return [];
       const primary = candidates[0]?.box;
+      const placeholder = primary ?? candidates.find(({ box }) => box)?.box;
+      if (!placeholder) return [];
       return [
         {
           id: region.groupId,
           x: primary?.x ?? Infinity,
           y: primary?.y ?? Infinity,
-          halfWidth: size.halfWidth,
-          top: size.top,
-          bottom: size.bottom,
+          halfWidth: placeholder.halfWidth,
+          top: placeholder.top,
+          bottom: placeholder.bottom,
           priority:
             (region.groupId === this.content?.selectedGroup ? 2 * countRange : 0) +
             (region.depth === 0 ? countRange : 0) +
             region.count,
-          alternatives: candidates.slice(1).map(({ box }) => ({
-            x: box?.x ?? Infinity,
-            y: box?.y ?? Infinity,
-          })),
+          alternatives: candidates.slice(1).map(({ box }) =>
+            box
+              ? {
+                  x: box.x,
+                  y: box.y,
+                  halfWidth: box.halfWidth,
+                  top: box.top,
+                  bottom: box.bottom,
+                }
+              : { x: Infinity, y: Infinity },
+          ),
         },
       ];
     });
@@ -580,19 +587,16 @@ export class SpaceScene {
     const fixed = regionBoxes.flatMap((regionBox) => {
       const index = keptRegionLabels.get(regionBox.id);
       if (index === undefined) return [];
-      const positions = [
-        { x: regionBox.x, y: regionBox.y },
-        ...(regionBox.alternatives ?? []),
-      ];
-      const position = positions[index];
+      const position =
+        index === 0 ? regionBox : regionBox.alternatives?.[index - 1];
       return position
         ? [
             {
               x: position.x,
               y: position.y,
-              halfWidth: regionBox.halfWidth,
-              top: regionBox.top,
-              bottom: regionBox.bottom,
+              halfWidth: position.halfWidth ?? regionBox.halfWidth,
+              top: position.top ?? regionBox.top,
+              bottom: position.bottom ?? regionBox.bottom,
             },
           ]
         : [];
