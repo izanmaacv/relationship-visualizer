@@ -46,6 +46,9 @@ export interface LayoutRegion extends Point {
   groupId: string;
   radius: number;
   depth: number;
+  count: number;
+  own: number;
+  unassigned?: true;
 }
 
 /** 相関図の四角い枠 */
@@ -68,7 +71,14 @@ export interface GroupEdge {
   label?: Localized;
   source: string;
   target: string;
+  curve?: number;
+  derived?: {
+    kind: "cooperation" | "family" | "hostility";
+    count: number;
+  };
 }
+
+export const UNASSIGNED_GROUP_ID = "*unassigned";
 
 export interface LayoutResult {
   nodes: LayoutNode[];

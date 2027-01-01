@@ -16,9 +16,9 @@ Steps 1, 3, and 4 are shared by all modes. Only step 2 differs. Existing librari
 ### Shared conventions
 
 - The same data, time, mode, and settings always produce the same layout, regardless of which time point was visited first.
-- Network and faction modes start from reference positions computed from the whole dataset, then adjust only visible people. This reduces movement between time points.
+- Network mode starts from reference positions computed from the whole dataset and adjusts only visible people. Faction mode uses stable group reference positions.
 - Changing a type or group visibility does not rearrange people. Changes to time, mode, spoiler setting, or N-hop center/range do.
-- The selected person, time, and spoiler setting carry over when changing modes.
+- Time and spoiler setting carry over when changing modes.
 - The UI remains interactive during layout calculation.
 
 ## 2. Network diagram
@@ -77,7 +77,7 @@ When a faction is selected, arrangements are “Generations” (default), “Box
 - **Generations:** Keep generations vertically ordered and spouses on the same row; place each group's children on an x-z lattice. Routed paths stay at the start node's depth until the last segment moves to the other endpoint.
 - **None:** Use a 3D force layout based on relationships between people.
 - Sibling edges omitted from the normal generations view remain available in the selected-person relationship view.
-- **When a person is selected (network and faction):** Center that person and arrange directly related people around them by category. Add more rings in front and behind when needed.
+- **When a person is selected (network):** Center that person and arrange directly related people around them by category. Add more rings in front and behind when needed.
 - Clear selection with “Clear selection”, the detail panel’s “×”, Esc, or a click on empty space. The original layout and view are restored.
 - People and labels always face the camera and are slightly larger at a distance.
 
@@ -145,18 +145,20 @@ Keep the authored relation direction: the author is `source`, and the other pers
 
 ## 4. Faction diagram
 
-**Purpose:** See who belongs to each faction. Supports 2D and 3D.
+**Purpose:** Show group regions and group relations. Supports 2D and 3D; people appear only as counts.
 
-1. Choose nation, house, faction, or organization. Use `category_labels` to change the displayed names.
-2. Place each person in one faction only. Priority: direct membership, `primary`, then membership through a parent group.
-3. Enclose people in each faction with a 2D region or a translucent 3D sphere. Put faction relation labels on edges where they do not overlap people or names.
-4. Enclose child groups inside parent groups.
-5. Place allied and subject factions near each other; place hostile and warring factions farther apart.
-6. Place higher-ranked people nearer the center of a faction.
-7. Show secondary memberships as colored badges.
-8. Put people with no faction at the edge as “Unaffiliated”.
-9. When membership changes, move the person to the new faction.
-10. In 3D, arrange each faction's people on one plane. Use more spacing than in 2D to reduce overlap from the front and the first diagonal angle. Lower factions sit closer to the viewer; people in a faction can overlap from a near-side view.
+| Item | Rule |
+|---|---|
+| Regions | Choose nation, house, faction, or organization. Show every visible group, including empty groups. Counts include descendants; show the direct count when it differs. |
+| Unassigned | Use one gray region, omitted when its count is zero. |
+| Explicit relations | Render data `ally`, `hostile`, `at_war`, and `subject_of` as thick lines. The `subject_of` arrow points from lord to subject. |
+| Derived relations | Thin dashed lines count political/social relations as cooperation, kinship/romance as family/romance, and hostile relations as hostility. Ignore other categories. |
+| Suppression | Any explicit relation between a group pair suppresses all derived lines for that pair. Do not derive lines between ancestor and descendant groups. |
+| Placement | Assign each person to one home group by direct membership, `primary`, then parent membership. Pack child regions inside parents; explicit bonds affect placement more strongly than derived bonds. |
+| Interaction | Selecting a group shows its summary, counts, members, and relations. Member buttons open network mode and select that person. Group tags hide regions and connected edges. |
+| 3D | Place top-level regions in all three axes; keep nested regions in the parent plane. |
+
+The “Derive from people’s relations” toggle is on by default and hides derived lines when off.
 
 ## 5. Per-work settings
 

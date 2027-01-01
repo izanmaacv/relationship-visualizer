@@ -1,4 +1,4 @@
-import type { LayoutEdge } from "../layout/types.ts";
+import type { GroupEdge, LayoutEdge } from "../layout/types.ts";
 import type { RelationType } from "../schema/relationTypes.ts";
 import type { Localized, RelationCategory } from "../schema/schema.ts";
 import type { LayoutView } from "./useLayout.ts";
@@ -36,6 +36,39 @@ export const groupRelations: Record<string, { label: Localized; color: string; l
   at_war: { label: { ja: "交戦中", en: "At war" }, color: "#b91c1c", line: "solid", width: 6 },
   subject_of: { label: { ja: "従属", en: "Subject of" }, color: "#475569", line: "solid", width: 3 },
 };
+
+export const derivedGroupRelations: Record<
+  NonNullable<GroupEdge["derived"]>["kind"],
+  { label: Localized; color: string }
+> = {
+  cooperation: { label: { ja: "協力", en: "Cooperation" }, color: "#2563eb" },
+  family: { label: { ja: "家族・恋愛", en: "Family/romance" }, color: "#db2777" },
+  hostility: { label: { ja: "敵対", en: "Hostility" }, color: "#dc2626" },
+};
+
+export function groupEdgeStyle(edge: GroupEdge) {
+  if (edge.derived) {
+    const style = derivedGroupRelations[edge.derived.kind];
+    return {
+      label: edge.label ?? {
+        ja: `${style.label.ja} ${edge.derived.count}`,
+        en: `${style.label.en} ${edge.derived.count}`,
+      },
+      color: style.color,
+      width: Math.min(2.5, 1 + 0.5 * Math.log2(edge.derived.count)),
+      dash: "4 3",
+      opacity: 0.7,
+    };
+  }
+  const style = groupRelations[edge.type]!;
+  return {
+    label: edge.label ?? style.label,
+    color: style.color,
+    width: Math.max(3, style.width),
+    dash: dashFor(style.line),
+    opacity: 1,
+  };
+}
 
 export function dashFor(line: Line, type?: string, kind?: string): string | undefined {
   return type === "child_of" && kind ? parentKinds[kind]?.dash : dashes[line];

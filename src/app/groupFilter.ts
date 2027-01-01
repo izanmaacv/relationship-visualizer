@@ -1,10 +1,10 @@
-import type { LayoutFrame, LayoutResult, Point } from "../layout/types.ts";
+import { UNASSIGNED_GROUP_ID, type LayoutFrame, type LayoutResult, type Point } from "../layout/types.ts";
 import type { Dataset } from "../schema/schema.ts";
 import type { Snapshot } from "../time/snapshot.ts";
 import type { LayoutView } from "./useLayout.ts";
 
 /** どのグループにも属さない人を表すタグのID。グループIDと重ならない形にする。 */
-export const NO_GROUP = "*none";
+export const NO_GROUP = UNASSIGNED_GROUP_ID;
 
 /**
  * タグを切り替える。下位グループも一緒に切り替える。
@@ -55,6 +55,7 @@ export function hideGroups({ layout, snapshot, request }: LayoutView, off: Reado
   if (off.size === 0 || request.mode === "tree") return layout;
   const people = shownPeople(snapshot, off);
   const regions = shownRegions(snapshot, off);
+  if (!off.has(NO_GROUP) && layout.regions.some((region) => region.unassigned)) regions.add(NO_GROUP);
   const nodes = layout.nodes.filter((n) => people.has(n.id));
   const keys = new Set(nodes.map((n) => n.key));
   return {

@@ -11,11 +11,13 @@ import { groupBy as groupBySchema, type Arrangement, type Dataset, type Directio
 import { createTimeScale } from "../time/timeScale.ts";
 import { DatasetMenu } from "./DatasetMenu.tsx";
 import { Diagram } from "./Diagram.tsx";
+import { GroupPanel } from "./GroupPanel.tsx";
 import { allGroups, NO_GROUP, shownPeople, toggleGroup } from "./groupFilter.ts";
+import { groupDetails } from "./groupDetails.ts";
 import { groupingLabels } from "./groupingLabels.ts";
 import { personDetails } from "./personDetails.ts";
 import { PersonPanel } from "./PersonPanel.tsx";
-import { dashFor, parentKinds } from "./style.ts";
+import { dashFor, derivedGroupRelations, groupRelations, parentKinds } from "./style.ts";
 import { useLayout, type LayoutView } from "./useLayout.ts";
 
 const Space = lazy(() => import("./Space.tsx"));
@@ -325,6 +327,8 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const [spoilerGuard, setSpoilerGuard] = useState(true);
   const [lang, setLang] = useState(meta.default_lang);
   const [selected, setSelected] = useState<string>();
+  const [selectedGroup, setSelectedGroup] = useState<string>();
+  const [showDerived, setShowDerived] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [generations, setGenerations] = useState(defaults.tree.generations);
@@ -345,19 +349,37 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     ...(mode === "tree" && { focus: selected, generations }),
     ...(mode === "faction" && { groupBy }),
   });
+  useEffect(() => setSelectedGroup(undefined), [mode, dataset]);
   const filtered = view && view.request.mode !== "tree" ? shownPeople(view.snapshot, off) : undefined;
-  const focusId = view?.layout.focus ?? selected;
+  const focusId = mode === "faction" ? undefined : view?.layout.focus ?? selected;
   const focus = view?.snapshot.characters.find((c) => c.id === focusId && (filtered?.has(c.id) ?? true));
   const details = view && (panelOpen || mode !== "tree") && focus && focus.id === selected ? personDetails(view.snapshot, meta, focus.id) : undefined;
   const select = (id: string | undefined) => {
+    setSelectedGroup(undefined);
     setSelected(id);
     setPanelOpen(true);
   };
+  const selectGroup = (id: string | undefined) => {
+    setSelected(undefined);
+    setSelectedGroup(id);
+    setPanelOpen(true);
+  };
   // 家系図では選んだ人が図の中心なので、閉じても選択は残す
-  const closePanel = () => (mode === "tree" ? setPanelOpen(false) : select(undefined));
+  const closePanel = () => {
+    if (mode === "faction") {
+      setSelectedGroup(undefined);
+      return;
+    }
+    if (mode === "tree") setPanelOpen(false);
+    else select(undefined);
+  };
+  const selectedGroupDetails =
+    view && mode === "faction" && selectedGroup
+      ? groupDetails(view.snapshot, view.layout, meta, groupBy, selectedGroup)
+      : undefined;
 
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape" && details && !choosing(event.target)) closePanel();
+    if (event.key === "Escape" && (details || selectedGroupDetails) && !choosing(event.target)) closePanel();
   });
   useEffect(() => {
     const listener = (event: KeyboardEvent) => onEscape(event);
@@ -455,13 +477,26 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
             </label>
           )}
           {mode === "faction" && (
-            <select aria-label="分け方" value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)}>
-              {groupings.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
+            <>
+              <select
+                aria-label="分け方"
+                value={groupBy}
+                onChange={(e) => {
+                  setSelectedGroup(undefined);
+                  setGroupBy(e.target.value as GroupBy);
+                }}
+              >
+                {groupings.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+              <label className="field">
+                <input type="checkbox" checked={showDerived} onChange={(e) => setShowDerived(e.target.checked)} />
+                {lang === "ja" ? "人物の関係から補う" : "Derive from people’s relations"}
+              </label>
+            </>
           )}
           {meta.supported_langs.length > 1 && (
             <select aria-label="言語" value={lang} onChange={(e) => setLang(e.target.value)}>
@@ -479,6 +514,7 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
           snapshot={view.snapshot}
           lang={lang}
           off={off}
+          includeUnassigned={mode === "faction" && view.layout.regions.some((region) => region.unassigned)}
           onToggle={(id) => setOff(toggleGroup(dataset, off, id))}
           onAll={(on) => setOff(on ? new Set() : allGroups(dataset))}
         />
@@ -489,10 +525,28 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
         <div className="stage">
           {view.request.dimensions === 3 ? (
             <Suspense fallback={<p className="notice diagram">3Dを準備中…</p>}>
-              <Space view={view} types={types} selected={focus?.id} off={off} onSelect={select} />
+              <Space
+                view={view}
+                types={types}
+                selected={focus?.id}
+                selectedGroup={selectedGroup}
+                showDerived={showDerived}
+                off={off}
+                onSelect={select}
+                onSelectGroup={selectGroup}
+              />
             </Suspense>
           ) : (
-            <Diagram view={view} types={types} selected={focus?.id} off={off} onSelect={select} />
+            <Diagram
+              view={view}
+              types={types}
+              selected={focus?.id}
+              selectedGroup={selectedGroup}
+              showDerived={showDerived}
+              off={off}
+              onSelect={select}
+              onSelectGroup={selectGroup}
+            />
           )}
           {details && (
             <PersonPanel
@@ -501,6 +555,18 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
               lang={lang}
               shown={filtered}
               onSelect={select}
+              onClose={closePanel}
+            />
+          )}
+          {selectedGroupDetails && (
+            <GroupPanel
+              key={selectedGroupDetails.id}
+              details={selectedGroupDetails}
+              lang={lang}
+              onSelect={(id) => {
+                setMode("network");
+                select(id);
+              }}
               onClose={closePanel}
             />
           )}
@@ -532,17 +598,20 @@ interface GroupTagsProps {
   snapshot: LayoutView["snapshot"];
   lang: string;
   off: ReadonlySet<string>;
+  includeUnassigned: boolean;
   onToggle(id: string): void;
   onAll(on: boolean): void;
 }
 
-function GroupTags({ snapshot, lang, off, onToggle, onAll }: GroupTagsProps) {
+function GroupTags({ snapshot, lang, off, includeUnassigned, onToggle, onAll }: GroupTagsProps) {
   const order = (category: string) => groupBySchema.options.findIndex((id) => id === category);
   const groups = [...snapshot.groups].sort((a, b) => order(a.category) - order(b.category));
   const members = new Set(groups.flatMap((g) => g.members.map((m) => m.id)));
   const tags = [
     ...groups.map((g) => ({ id: g.id, label: localize(g.name, lang), color: g.color })),
-    ...(snapshot.characters.some((c) => !members.has(c.id)) ? [{ id: NO_GROUP, label: "所属なし", color: "#94a3b8" }] : []),
+    ...(includeUnassigned || snapshot.characters.some((c) => !members.has(c.id))
+      ? [{ id: NO_GROUP, label: lang === "ja" ? "所属なし" : "Unassigned", color: "#94a3b8" }]
+      : []),
   ];
   return (
     <div className="tags" role="group" aria-label="表示するグループ">
@@ -560,7 +629,44 @@ function GroupTags({ snapshot, lang, off, onToggle, onAll }: GroupTagsProps) {
 
 function Legend({ view, types }: { view: LayoutView; types: ReturnType<typeof relationTypesFor> }) {
   const { lang, mode, dimensions } = view.request;
-  if (mode === "faction") return <span>人物を押すと、その人の関係を線で表示します</span>;
+  if (mode === "faction") {
+    const explicit = Object.entries(groupRelations);
+    const derived = Object.entries(derivedGroupRelations);
+    return (
+      <>
+        <span>
+          {lang === "ja"
+            ? "グループを押すと、所属する人と関係を表示します"
+            : "Select a group to view its members and relations"}
+        </span>
+        <ul>
+          {explicit.map(([type, style]) => (
+            <li key={type}>
+              <svg width="30" height="8" aria-hidden="true">
+                <line
+                  x2="30"
+                  y1="4"
+                  y2="4"
+                  stroke={style.color}
+                  strokeWidth={style.width}
+                  strokeDasharray={dashFor(style.line)}
+                />
+              </svg>
+              {localize(style.label, lang)}
+            </li>
+          ))}
+          {derived.map(([kind, style]) => (
+            <li key={kind}>
+              <svg width="30" height="8" aria-hidden="true">
+                <line x2="30" y1="4" y2="4" stroke={style.color} strokeWidth="2" strokeDasharray="4 3" />
+              </svg>
+              {localize(style.label, lang)}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   const kinds = new Map(view.layout.edges.map((e) => [e.type === "child_of" ? `child_of:${e.kind}` : e.type, e]));
   return (
     <ul>

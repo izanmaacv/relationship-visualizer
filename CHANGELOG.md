@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.4.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.4.0`、対応する `FORMAT_VERSION` は `1.1` です。勢力図をグループ中心にし、人数と明示・人物関係由来のグループ関係を表示します。表示だけの変更です。
+- **English:** App `APP_VERSION` is `1.4.0`; supported `FORMAT_VERSION` is `1.1`. Faction mode now shows group regions, member counts, and explicit or person-relation-derived group relations. This is a display-only change.
+
 ## 1.3.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.3.0`、対応する `FORMAT_VERSION` は `1.1` です。相関図の3D配置を更新しました。表示だけの変更です。

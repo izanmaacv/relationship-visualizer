@@ -31,12 +31,20 @@ import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js
 import { localize, textWidth } from "../layout/box.ts";
 import { egoLayout, type EgoLayout } from "../layout/ego.ts";
 import { arcPoints, clearSpot, freeSpot } from "../layout/route.ts";
-import type { Box, LayoutEdge, LayoutNode, LayoutResult, Point } from "../layout/types.ts";
+import type { Box, LayoutEdge, LayoutNode, LayoutRegion, LayoutResult, Point } from "../layout/types.ts";
 import type { DiagramProps } from "./Diagram.tsx";
 import { hideGroups } from "./groupFilter.ts";
 import { labelSprite, onPerson, personSprite, type PersonLook } from "./sprites.ts";
 import { clickSlop } from "./gesture.ts";
-import { ANIMATION_MS, arrowEnd, badgeColors, categories, dashFor, edgeLabel, groupRelations } from "./style.ts";
+import {
+  ANIMATION_MS,
+  arrowEnd,
+  badgeColors,
+  categories,
+  dashFor,
+  edgeLabel,
+  groupEdgeStyle,
+} from "./style.ts";
 
 const FIELD_OF_VIEW = 30;
 /** 遠くの人物や名前は、この倍率までは大きくして読めるようにする */
@@ -76,6 +84,33 @@ function pathMidpoint(points: Required<Point>[]): Required<Point> {
   return points.at(-1)!;
 }
 
+function groupEdgePath(a: LayoutRegion, b: LayoutRegion, curve: number) {
+  const from = toVector(a);
+  const to = toVector(b);
+  const direction = to.clone().sub(from).normalize();
+  const axis = Math.abs(direction.z) < 0.85 ? new Vector3(0, 0, 1) : new Vector3(0, 1, 0);
+  const perpendicular = new Vector3().crossVectors(direction, axis).normalize();
+  const start = from.clone().addScaledVector(direction, a.radius);
+  const end = to.clone().addScaledVector(direction, -b.radius);
+  const control = start.clone().add(end).multiplyScalar(0.5).addScaledVector(perpendicular, curve * 2);
+  const points = Array.from({ length: 17 }, (_, index) => {
+    const t = index / 16;
+    const inverse = 1 - t;
+    const point = start
+      .clone()
+      .multiplyScalar(inverse * inverse)
+      .addScaledVector(control, 2 * inverse * t)
+      .addScaledVector(end, t * t);
+    return { x: point.x, y: -point.y, z: point.z };
+  });
+  const middle = start
+    .clone()
+    .multiplyScalar(0.25)
+    .addScaledVector(control, 0.5)
+    .addScaledVector(end, 0.25);
+  return { points, start, end, middle };
+}
+
 /** 線の見た目。同じ見た目の線は1つにまとめて描く。 */
 interface Stroke {
   points: Required<Point>[];
@@ -103,7 +138,7 @@ interface LabelPolyline {
   length: number;
 }
 
-type Content = Omit<DiagramProps, "onSelect">;
+type Content = Omit<DiagramProps, "onSelect" | "onSelectGroup">;
 
 interface Viewpoint {
   target: Vector3;
@@ -173,6 +208,7 @@ export class SpaceScene {
   private readonly surroundings = new Group();
   private readonly materials = new Materials();
   private readonly sprites = new Map<string, { look: string; sprite: Sprite }>();
+  private regionMeshes: Mesh[] = [];
   private readonly resizes: ResizeObserver;
   private readonly abort = new AbortController();
   private content?: Content;
@@ -197,6 +233,7 @@ export class SpaceScene {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onSelect: (id: string | undefined) => void,
+    private readonly onSelectGroup: (id: string | undefined) => void,
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -277,6 +314,7 @@ export class SpaceScene {
     const { view, selected, types, off } = this.content!;
     this.ego = undefined;
     this.layout = hideGroups(view, off);
+    if (view.request.mode !== "network") return;
     // 隠した人の席も空けておき、タグを切り替えても残る人が動かないようにする
     const ego = selected === undefined ? undefined : egoLayout(view.layout, selected, types);
     if (!ego) return;
@@ -678,41 +716,70 @@ export class SpaceScene {
   /** 囲みの表面同士を結ぶ、陣営の関係の線。 */
   private groupStrokes(lang: string): Stroke[] {
     const regions = new Map(this.layout!.regions.map((r) => [r.groupId, r]));
+    const { selectedGroup, showDerived = true } = this.content!;
     return this.layout!.groupEdges.flatMap((edge) => {
-      const [a, b] = [regions.get(edge.source)!, regions.get(edge.target)!];
-      const [from, to] = [toVector(a), toVector(b)];
+      if (!showDerived && edge.derived) return [];
+      const [a, b] = [regions.get(edge.source), regions.get(edge.target)];
+      if (!a || !b) return [];
+      const from = toVector(a);
+      const to = toVector(b);
       const distance = from.distanceTo(to);
       if (distance <= Math.max(a.radius, b.radius)) return [];
-      const style = groupRelations[edge.type]!;
-      const start = from.clone().lerp(to, a.radius / distance);
-      const end = to.clone().lerp(from, b.radius / distance);
-      const points = [start, end].map(({ x, y, z }) => ({ x, y: -y, z }));
-      const text = localize(edge.label ?? style.label, lang);
+      const style = groupEdgeStyle(edge);
+      const path = groupEdgePath(a, b, edge.curve ?? 0);
+      const text = localize(style.label, lang);
       const label = labelSprite(text, style.color, 16);
       const box = { halfWidth: textWidth(text, 16) / 2, top: 8, bottom: 8 };
-      label.position.lerpVectors(start, end, 0.5);
+      label.position.copy(path.middle);
       this.lines.add(label);
-      this.relationNames.push({ label, start, end, box });
-      const { color, width } = style;
-      return [{ points, color, width, dash: dashFor(style.line), opacity: 1, arrow: edge.type === "subject_of" ? "end" : undefined }];
+      this.relationNames.push({ label, start: path.start, end: path.end, box });
+      const highlighted = edge.source === selectedGroup || edge.target === selectedGroup;
+      return [
+        {
+          points: path.points,
+          color: style.color,
+          width: style.width,
+          dash: style.dash,
+          opacity: style.opacity * (selectedGroup && !highlighted ? DIMMED : 1),
+          arrow: edge.type === "subject_of" ? "end" : undefined,
+        },
+      ];
     });
   }
 
   private drawSurroundings() {
     clear(this.surroundings);
+    this.regionMeshes = [];
     const { view } = this.content!;
     const { regions, frames = [], directions = [] } = this.layout!;
     const groups = new Map(view.snapshot.groups.map((g) => [g.id, g]));
     const title = (id: string, at: Point, size: number) => {
-      const { name, color } = groups.get(id)!;
-      const sprite = labelSprite(localize(name, view.request.lang), color, size);
+      const group = groups.get(id);
+      const name = group
+        ? localize(group.name, view.request.lang)
+        : view.request.lang === "ja"
+          ? "所属なし"
+          : "Unassigned";
+      const sprite = labelSprite(name, group?.color ?? "#64748b", size);
       sprite.position.copy(toVector(at));
       this.surroundings.add(sprite);
       return sprite;
     };
     for (const region of regions) {
-      this.surroundings.add(ball(region.radius, groups.get(region.groupId)!.color, toVector(region), this.materials));
-      title(region.groupId, { ...region, y: region.y - region.radius }, region.depth === 0 ? 24 : 16);
+      const group = groups.get(region.groupId);
+      const sphere = ball(region.radius, group?.color ?? "#94a3b8", toVector(region), this.materials);
+      sphere.userData.groupId = region.groupId;
+      this.regionMeshes.push(sphere);
+      this.surroundings.add(sphere);
+      const labelAt = { ...region, y: region.y - region.radius + 12 };
+      title(region.groupId, labelAt, region.depth === 0 ? 24 : 16);
+      const countLabel = labelSprite(
+        `${region.count} ${view.request.lang === "ja" ? "人" : region.count === 1 ? "person" : "people"}`,
+        group?.color ?? "#64748b",
+        region.depth === 0 ? 15 : 12,
+      );
+      countLabel.position.copy(toVector({ ...labelAt, y: labelAt.y + 18 }));
+      this.surroundings.add(countLabel);
     }
     for (const frame of frames) {
       const { x, y, z = 0, halfWidth, halfHeight, halfDepth = 1, depth } = frame;
@@ -750,14 +817,19 @@ export class SpaceScene {
       (e) => {
         const still = pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < clickSlop(e);
         pressed = undefined;
-        if (still && e.button === 0) this.onSelect(this.personAt(e));
+        if (!still || e.button !== 0) return;
+        if (this.content?.view.request.mode === "faction") this.onSelectGroup(this.groupAt(e));
+        else this.onSelect(this.personAt(e));
       },
       { signal },
     );
     canvas.addEventListener(
       "pointermove",
       (e) => {
-        if (e.buttons === 0) canvas.style.cursor = this.personAt(e) ? "pointer" : "grab";
+        if (e.buttons !== 0) return;
+        const target =
+          this.content?.view.request.mode === "faction" ? this.groupAt(e) : this.personAt(e);
+        canvas.style.cursor = target ? "pointer" : "grab";
       },
       { signal },
     );
@@ -780,6 +852,18 @@ export class SpaceScene {
     });
     const solid = hits.find((h) => (h.object as Sprite).material.opacity === 1) ?? hits[0];
     return solid?.object.userData.id as string | undefined;
+  }
+
+  private groupAt(event: PointerEvent): string | undefined {
+    if (this.regionMeshes.length === 0) return undefined;
+    const rect = this.canvas.getBoundingClientRect();
+    const at = new Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+    );
+    const ray = new Raycaster();
+    ray.setFromCamera(at, this.camera);
+    return ray.intersectObjects(this.regionMeshes, false)[0]?.object.userData.groupId as string | undefined;
   }
 }
 
