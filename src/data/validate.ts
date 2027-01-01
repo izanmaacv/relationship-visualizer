@@ -88,6 +88,40 @@ export function validateDataset({ meta, characters, groups }: SourceDataset): Is
     }
   };
 
+  const checkGroupingChanges = (
+    path: string,
+    field: "group_by_changes" | "direction_by_changes",
+    changes: { from: string }[] | undefined,
+  ) => {
+    if (!changes) return;
+    const [major, minor] = meta.schema_version.split(".").map(Number) as [number, number];
+    if (major < 1 || (major === 1 && minor < 2)) {
+      error(path, `${field} は形式 1.2 以降で使えます。schema_version を "1.2" にしてください`);
+    }
+    let previous: number | undefined;
+    changes.forEach(({ from }, index) => {
+      const where = `${path}[${index}].from`;
+      checkTime(where, "from", from);
+      const at = scale.start(from);
+      if (at === undefined) return;
+      if (previous !== undefined && at <= previous) {
+        error(where, `${field} の from は時間軸の順に昇順で並べてください`);
+      }
+      previous = at;
+    });
+  };
+
+  checkGroupingChanges(
+    "meta.layout.faction.group_by_changes",
+    "group_by_changes",
+    meta.layout?.faction?.group_by_changes,
+  );
+  checkGroupingChanges(
+    "meta.layout.network.direction_by_changes",
+    "direction_by_changes",
+    meta.layout?.network?.direction_by_changes,
+  );
+
   const checkPeriod = (where: string, period: Period, appearAt: string[] = []) => {
     for (const key of PERIOD_KEYS) checkTime(where, key, period[key]);
     if (period.from && period.to) {

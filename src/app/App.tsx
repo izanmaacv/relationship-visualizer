@@ -5,16 +5,16 @@ import { getHistory, listHistory, removeHistory, saveHistory, type HistoryEntry 
 import { DatasetError, fetchDataset, openDataset } from "../data/openDataset.ts";
 import { localize } from "../layout/box.ts";
 import { layoutModes } from "../layout/engine.ts";
-import { layoutSettings } from "../layout/settings.ts";
+import { directionByAt, groupByAt, layoutSettings } from "../layout/settings.ts";
 import { relationTypesFor } from "../schema/relationTypes.ts";
 import { groupBy as groupBySchema, type Arrangement, type Dataset, type DirectionBy, type GroupBy } from "../schema/schema.ts";
 import { createTimeScale } from "../time/timeScale.ts";
 import { DatasetMenu } from "./DatasetMenu.tsx";
 import { Diagram } from "./Diagram.tsx";
+import { autoGroupingLabel, effectiveGrouping, groupingLabels } from "./groupingLabels.ts";
 import { GroupPanel } from "./GroupPanel.tsx";
-import { allGroups, NO_GROUP, shownPeople, toggleGroup } from "./groupFilter.ts";
+import { allGroups, hideGroups, NO_GROUP, shownPeople, toggleGroup } from "./groupFilter.ts";
 import { groupDetails } from "./groupDetails.ts";
-import { groupingLabels } from "./groupingLabels.ts";
 import { personDetails } from "./personDetails.ts";
 import { PersonPanel } from "./PersonPanel.tsx";
 import { dashFor, derivedGroupRelations, groupRelations, parentKinds } from "./style.ts";
@@ -317,7 +317,8 @@ interface ViewerProps {
 function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const { meta } = dataset;
   const groupings = groupingLabels(meta);
-  const { points } = useMemo(() => createTimeScale(meta), [meta]);
+  const scale = useMemo(() => createTimeScale(meta), [meta]);
+  const { points } = scale;
   const types = useMemo(() => relationTypesFor(meta), [meta]);
   const defaults = useMemo(() => layoutSettings(meta), [meta]);
 
@@ -333,16 +334,19 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [generations, setGenerations] = useState(defaults.tree.generations);
   const [arrangement, setArrangement] = useState(defaults.network.arrangement);
-  const [directionBy, setDirectionBy] = useState(defaults.network.directionBy);
-  const [groupBy, setGroupBy] = useState(defaults.faction.groupBy);
+  const [directionByChoice, setDirectionByChoice] = useState<DirectionBy | "auto">("auto");
+  const [groupByChoice, setGroupByChoice] = useState<GroupBy | "auto">("auto");
 
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
 
   const spatial = layoutModes.find((m) => m.id === mode)!.spatial;
+  const time = points[step]!.value;
+  const directionBy = effectiveGrouping(directionByChoice, directionByAt(defaults, scale, time));
+  const groupBy = effectiveGrouping(groupByChoice, groupByAt(defaults, scale, time));
   const { view, error } = useLayout(dataset, {
     mode,
     ...(spatial && { dimensions }),
-    time: points[step]!.value,
+    time,
     spoilerGuard,
     lang,
     ...(mode === "network" && { directionBy, arrangement }),
@@ -350,6 +354,15 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     ...(mode === "faction" && { groupBy }),
   });
   useEffect(() => setSelectedGroup(undefined), [mode, dataset]);
+  const visibleRegionIds = useMemo(
+    () => new Set(view ? hideGroups(view, off).regions.map((region) => region.groupId) : []),
+    [view, off],
+  );
+  useEffect(() => {
+    if (selectedGroup && view?.request.mode === "faction" && !visibleRegionIds.has(selectedGroup)) {
+      setSelectedGroup(undefined);
+    }
+  }, [selectedGroup, view, visibleRegionIds]);
   const filtered = view && view.request.mode !== "tree" ? shownPeople(view.snapshot, off) : undefined;
   const focusId = mode === "faction" ? undefined : view?.layout.focus ?? selected;
   const focus = view?.snapshot.characters.find((c) => c.id === focusId && (filtered?.has(c.id) ?? true));
@@ -375,7 +388,14 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   };
   const selectedGroupDetails =
     view && mode === "faction" && selectedGroup
-      ? groupDetails(view.snapshot, view.layout, meta, groupBy, selectedGroup, filtered ?? new Set())
+      ? groupDetails(
+          view.snapshot,
+          view.layout,
+          meta,
+          view.request.groupBy ?? groupBy,
+          selectedGroup,
+          filtered ?? new Set(),
+        )
       : undefined;
 
   const onEscape = useEffectEvent((event: KeyboardEvent) => {
@@ -466,7 +486,11 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
           {mode === "network" && (
             <label className="field">
               陣営
-              <select value={directionBy} onChange={(e) => setDirectionBy(e.target.value as DirectionBy)}>
+              <select
+                value={directionByChoice}
+                onChange={(e) => setDirectionByChoice(e.target.value as DirectionBy | "auto")}
+              >
+                <option value="auto">{autoGroupingLabel(groupings, directionBy)}</option>
                 {groupings.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}
@@ -480,12 +504,13 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
             <>
               <select
                 aria-label="分け方"
-                value={groupBy}
+                value={groupByChoice}
                 onChange={(e) => {
                   setSelectedGroup(undefined);
-                  setGroupBy(e.target.value as GroupBy);
+                  setGroupByChoice(e.target.value as GroupBy | "auto");
                 }}
               >
+                <option value="auto">{autoGroupingLabel(groupings, groupBy)}</option>
                 {groupings.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}

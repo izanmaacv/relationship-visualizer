@@ -42,6 +42,79 @@ describe("category_labels", () => {
   });
 });
 
+describe("time-based grouping settings", () => {
+  it("keeps format 1.1 data without grouping changes valid", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.1";
+    });
+    expect(messages(source, "error")).toEqual([]);
+    expect(openDataset(JSON.stringify(buildDataset(source))).meta.schema_version).toBe("1.1");
+  });
+
+  it("accepts valid grouping change lists and rejects unknown values or keys", () => {
+    const meta = {
+      ...loadExample("ash-tower").meta,
+      schema_version: "1.2",
+      layout: {
+        faction: { group_by_changes: [{ from: "vol2", group_by: "house" }] },
+        network: { direction_by_changes: [{ from: "vol3", direction_by: "none" }] },
+      },
+    };
+    expect(metaSchema.parse(meta).layout).toEqual(meta.layout);
+    expect(
+      metaSchema.safeParse({
+        ...meta,
+        layout: { faction: { group_by_changes: [{ from: "vol2", group_by: "other" }] } },
+      }).success,
+    ).toBe(false);
+    expect(
+      metaSchema.safeParse({
+        ...meta,
+        layout: { network: { direction_by_changes: [{ from: "vol2", direction_by: "other" }] } },
+      }).success,
+    ).toBe(false);
+    expect(
+      metaSchema.safeParse({
+        ...meta,
+        layout: { network: { direction_by_changes: [{ from: "vol2", direction_by: "house", extra: true }] } },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("requires each change list to use strictly ascending timeline positions", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.2";
+      s.meta.layout = {
+        faction: { group_by_changes: [{ from: "vol3", group_by: "house" }, { from: "vol2", group_by: "nation" }] },
+        network: { direction_by_changes: [{ from: "vol2", direction_by: "none" }, { from: "vol1", direction_by: "house" }] },
+      };
+    });
+    const errors = messages(source, "error").join("\n");
+    expect(errors).toContain("group_by_changes の from は時間軸の順に昇順で並べてください");
+    expect(errors).toContain("direction_by_changes の from は時間軸の順に昇順で並べてください");
+  });
+
+  it("rejects unknown time IDs and requires schema_version 1.2", () => {
+    const unknown = broken((s) => {
+      s.meta.schema_version = "1.2";
+      s.meta.layout = { faction: { group_by_changes: [{ from: "vol9", group_by: "house" }] } };
+    });
+    expect(messages(unknown, "error").join("\n")).toContain('from の時点「vol9」が時間軸にありません');
+
+    const old = broken((s) => {
+      s.meta.schema_version = "1.1";
+      s.meta.layout = {
+        faction: { group_by_changes: [{ from: "vol2", group_by: "house" }] },
+        network: { direction_by_changes: [{ from: "vol3", direction_by: "none" }] },
+      };
+    });
+    expect(messages(old, "error")).toEqual([
+      'group_by_changes は形式 1.2 以降で使えます。schema_version を "1.2" にしてください',
+      'direction_by_changes は形式 1.2 以降で使えます。schema_version を "1.2" にしてください',
+    ]);
+  });
+});
+
 describe("エラー", () => {
   it.each<[string, RegExp, (s: SourceDataset) => void]>([
     ["存在しない人物", /存在しない人物/, (s) => (character(s, "kai").relations[0]!.target = "nobody")],

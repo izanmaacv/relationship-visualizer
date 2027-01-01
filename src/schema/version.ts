@@ -1,5 +1,5 @@
-export const APP_VERSION = "1.4.0";
-export const FORMAT_VERSION = "1.1";
+export const APP_VERSION = "1.5.0";
+export const FORMAT_VERSION = "1.2";
 
 // Newer formats are refused because ignoring unknown fields could ignore spoiler controls.
 export function checkFormatVersion(v: unknown): { ok: true; legacy: boolean } | { ok: false; message: string } {
