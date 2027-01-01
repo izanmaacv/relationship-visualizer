@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout } from "../src/layout/engine.ts";
-import { allGroups, NO_GROUP, occupiedFrames, shownPeople, shownRegions, toggleGroup } from "../src/app/groupFilter.ts";
+import { allGroups, hideGroups, NO_GROUP, occupiedFrames, shownPeople, shownRegions, toggleGroup } from "../src/app/groupFilter.ts";
 import { createSnapshot } from "../src/time/snapshot.ts";
 import { buildExample } from "./helpers.ts";
 
@@ -48,5 +48,39 @@ describe("グループのタグ", () => {
     expect(frames([])).toEqual([]);
     expect(frames(["ragnar"])).toEqual(["garm_empire", "house_garm"]);
     expect(frames(["konrad"])).toEqual(["garm_empire"]);
+  });
+
+  it("オフのグループと未所属の領域を隠し、接続する派生線も隠す", () => {
+    const snapshot = at(5);
+    const regions = [
+      { groupId: "rhoden", x: 0, y: 0, radius: 80, depth: 0, count: 1, own: 1 },
+      { groupId: "garm_empire", x: 200, y: 0, radius: 80, depth: 0, count: 1, own: 1 },
+      { groupId: NO_GROUP, x: 400, y: 0, radius: 80, depth: 0, count: 1, own: 1, unassigned: true as const },
+    ];
+    const layout = {
+      nodes: [],
+      edges: [],
+      regions,
+      groupEdges: [
+        {
+          key: "derived:rhoden|garm_empire:cooperation",
+          type: "derived",
+          source: "rhoden",
+          target: "garm_empire",
+          derived: { kind: "cooperation" as const, count: 2 },
+        },
+      ],
+    };
+    const isolated = { ...snapshot, groups: snapshot.groups.map((group) => ({ ...group, parents: [] })) };
+    const filtered = hideGroups(
+      {
+        layout,
+        snapshot: isolated,
+        request: { mode: "faction", time: 5, spoilerGuard: true, lang: "ja" },
+      } as Parameters<typeof hideGroups>[0],
+      new Set(["rhoden", NO_GROUP]),
+    );
+    expect(filtered.regions.map((region) => region.groupId)).toEqual(["garm_empire"]);
+    expect(filtered.groupEdges).toEqual([]);
   });
 });

@@ -1,12 +1,20 @@
 import { memo, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
-import { FONT_SIZE, LINE_HEIGHT, localize, NODE_RADIUS, textWidth, TITLE_FONT_SIZE } from "../layout/box.ts";
-import { clearSpot, curveBetween } from "../layout/route.ts";
+import { FONT_SIZE, LINE_HEIGHT, localize, NODE_RADIUS, TITLE_FONT_SIZE } from "../layout/box.ts";
+import { curveBetween } from "../layout/route.ts";
 import type { LayoutEdge, LayoutNode, LayoutRegion, LayoutResult, Point } from "../layout/types.ts";
 import type { RelationType } from "../schema/relationTypes.ts";
 import { EdgeLabels, labelSize } from "./EdgeLabels.tsx";
 import { clickSlop, follow, unitsPerPixel, type Frame, type Size } from "./gesture.ts";
 import { hideGroups } from "./groupFilter.ts";
-import { ANIMATION_MS, arrowEnd, badgeColors, dashFor, edgeLabel, groupRelations } from "./style.ts";
+import {
+  ANIMATION_MS,
+  arrowEnd,
+  badgeColors,
+  dashFor,
+  edgeLabel,
+  groupEdgeStyle,
+  groupRelations,
+} from "./style.ts";
 import type { LayoutView } from "./useLayout.ts";
 
 const MARGIN = 50;
@@ -15,12 +23,15 @@ export interface DiagramProps {
   view: LayoutView;
   types: Record<string, RelationType>;
   selected?: string;
+  selectedGroup?: string;
+  showDerived?: boolean;
   /** オフにしたグループ。位置は変えずに隠す */
   off: ReadonlySet<string>;
   onSelect(id: string | undefined): void;
+  onSelectGroup(id: string | undefined): void;
 }
 
-export function Diagram({ view, types, selected, off, onSelect }: DiagramProps) {
+export function Diagram({ view, types, selected, selectedGroup, showDerived = true, off, onSelect, onSelectGroup }: DiagramProps) {
   const { request } = view;
   const layout = useMemo(() => hideGroups(view, off), [view, off]);
   const { nodes: placed, frame, progress, setFrame } = useAnimatedLayout(view.layout);
@@ -74,7 +85,10 @@ export function Diagram({ view, types, selected, off, onSelect }: DiagramProps) 
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!pressed.current.delete(event.pointerId)) return;
-    if (!moved.current && !(event.target as Element).closest(".person")) onSelect(undefined);
+    if (!moved.current && !(event.target as Element).closest(".person, .region")) {
+      onSelect(undefined);
+      onSelectGroup(undefined);
+    }
   };
 
   return (
@@ -88,7 +102,7 @@ export function Diagram({ view, types, selected, off, onSelect }: DiagramProps) 
         onPointerCancel={(e) => pressed.current.delete(e.pointerId)}
         onWheel={(e) => zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12)}
       >
-        <Drawing {...{ view, types, selected, onSelect, layout, placed, progress }} />
+        <Drawing {...{ view, types, selected, selectedGroup, showDerived, onSelect, onSelectGroup, layout, placed, progress }} />
         {screen && progress === 1 && !dims && request.mode !== "faction" && (
           <EdgeLabels {...{ view, layout, types }} fontSize={labelSize(unitsPerPixel(frame, screen))} />
         )}
@@ -114,7 +128,18 @@ interface DrawingProps extends Omit<DiagramProps, "off"> {
 }
 
 /** 図の中身。移動や拡大では中身が変わらないので、描き直さない。 */
-const Drawing = memo(function Drawing({ view, types, selected, onSelect, layout, placed, progress }: DrawingProps) {
+const Drawing = memo(function Drawing({
+  view,
+  types,
+  selected,
+  selectedGroup,
+  showDerived,
+  onSelect,
+  onSelectGroup,
+  layout,
+  placed,
+  progress,
+}: DrawingProps) {
   const { snapshot, request } = view;
   const { lang } = request;
   const shown = new Set(layout.nodes.map((n) => n.key));
@@ -132,7 +157,7 @@ const Drawing = memo(function Drawing({ view, types, selected, onSelect, layout,
     active ? layout.edges.filter(touches).flatMap((e) => [personOf(e.source), personOf(e.target)]) : [],
   );
   const dims = active !== undefined && request.mode !== "tree";
-  const edges = request.mode === "faction" ? layout.edges.filter((e) => active && touches(e)) : layout.edges;
+  const edges = request.mode === "faction" ? [] : layout.edges;
 
   return (
     <>
@@ -169,21 +194,35 @@ const Drawing = memo(function Drawing({ view, types, selected, onSelect, layout,
         </g>
       ))}
       {layout.regions.map((r) => {
-        const group = groups.get(r.groupId)!;
+        const group = groups.get(r.groupId);
+        const color = group?.color ?? "#94a3b8";
+        const label = group ? localize(group.name, lang) : lang === "ja" ? "所属なし" : "Unassigned";
+        const selectedRegion = r.groupId === selectedGroup;
         return (
           <circle
             key={r.groupId}
-            className="region"
+            className={`region${selectedRegion ? " selected" : ""}`}
             cx={r.x}
             cy={r.y}
             r={r.radius}
-            fill={group.color}
-            stroke={group.color}
+            fill={color}
+            stroke={color}
             opacity={progress}
+            role="button"
+            tabIndex={0}
+            aria-label={`${label} ${r.count} ${lang === "ja" ? "人" : "people"}`}
+            onClick={() => onSelectGroup(r.groupId)}
+            onKeyDown={(event) => event.key === "Enter" && onSelectGroup(r.groupId)}
           />
         );
       })}
-      <GroupEdges layout={layout} lang={lang} opacity={progress} />
+      <GroupEdges
+        layout={layout}
+        lang={lang}
+        opacity={progress}
+        selectedGroup={selectedGroup}
+        showDerived={showDerived ?? true}
+      />
 
       {edges.map((edge) => {
         const [source, target] = [byKey.get(edge.source)!, byKey.get(edge.target)!];
@@ -209,18 +248,26 @@ const Drawing = memo(function Drawing({ view, types, selected, onSelect, layout,
         );
       })}
 
-      {layout.regions.map((r) => (
-        <text
-          key={r.groupId}
-          className={r.depth === 0 ? "region-title top" : "region-title"}
-          x={r.x}
-          y={r.y - r.radius}
-          fill={groups.get(r.groupId)!.color}
-          opacity={progress}
-        >
-          {localize(groups.get(r.groupId)!.name, lang)}
-        </text>
-      ))}
+      {layout.regions.map((r) => {
+        const group = groups.get(r.groupId);
+        const hasChildren = layout.regions.some((child) => groups.get(child.groupId)?.parents.includes(r.groupId));
+        const titleY = hasChildren ? r.y - r.radius + 18 : r.y - 7;
+        return (
+          <text
+            key={r.groupId}
+            className={`${r.depth === 0 ? "region-title top" : "region-title"}${r.groupId === selectedGroup ? " selected" : ""}`}
+            x={r.x}
+            y={titleY}
+            fill={group?.color ?? "#64748b"}
+            opacity={progress}
+          >
+            <tspan x={r.x}>{group ? localize(group.name, lang) : lang === "ja" ? "所属なし" : "Unassigned"}</tspan>
+            <tspan x={r.x} dy="16">
+              {r.count} {lang === "ja" ? "人" : r.count === 1 ? "person" : "people"}
+            </tspan>
+          </text>
+        );
+      })}
 
       {layout.frames?.map((f) => (
         <text
@@ -323,10 +370,23 @@ function Line(props: { d: string; color: string; width: number; dash?: string; d
   );
 }
 
-function GroupEdges({ layout, lang, opacity }: { layout: LayoutResult; lang: string; opacity: number }) {
+function GroupEdges({
+  layout,
+  lang,
+  opacity,
+  selectedGroup,
+  showDerived,
+}: {
+  layout: LayoutResult;
+  lang: string;
+  opacity: number;
+  selectedGroup?: string;
+  showDerived: boolean;
+}) {
   const regions = new Map(layout.regions.map((r) => [r.groupId, r]));
-  return layout.groupEdges.map((edge) => {
-    const [a, b] = [regions.get(edge.source)!, regions.get(edge.target)!];
+  return layout.groupEdges.filter((edge) => showDerived || !edge.derived).map((edge) => {
+    const [a, b] = [regions.get(edge.source), regions.get(edge.target)];
+    if (!a || !b) return null;
     const distance = Math.hypot(b.x - a.x, b.y - a.y);
     if (distance <= Math.max(a.radius, b.radius)) return null;
     const on = (r: LayoutRegion, sign: number) => ({
@@ -334,25 +394,43 @@ function GroupEdges({ layout, lang, opacity }: { layout: LayoutResult; lang: str
       y: r.y + (sign * r.radius * (b.y - a.y)) / distance,
     });
     const [from, to] = [on(a, 1), on(b, -1)];
-    const style = groupRelations[edge.type]!;
-    const text = localize(edge.label ?? style.label, lang);
-    const at = clearSpot(from, to, layout.nodes, { halfWidth: textWidth(text) / 2, top: 6, bottom: 6 });
+    const style = groupEdgeStyle(edge);
+    const text = localize(style.label, lang);
+    const line = groupLine(from, to, edge.curve ?? 0);
+    const highlighted = edge.source === selectedGroup || edge.target === selectedGroup;
     return (
-      <g key={edge.key} opacity={opacity}>
+      <g key={edge.key} opacity={opacity * style.opacity * (selectedGroup && !highlighted ? 0.12 : 1)}>
         <Line
-          d={polyline([from, to]).d}
+          d={line.d}
           color={style.color}
           width={style.width}
-          dash={dashFor(style.line)}
-          double={style.line === "double"}
+          dash={style.dash}
+          double={!edge.derived && groupRelations[edge.type]?.line === "double"}
           arrow={edge.type === "subject_of" ? "end" : undefined}
         />
-        <text className="edge-label" x={from.x + (to.x - from.x) * at} y={from.y + (to.y - from.y) * at} fill={style.color}>
+        <text className="edge-label" x={line.middle.x} y={line.middle.y} fill={style.color}>
           {text}
         </text>
       </g>
     );
   });
+}
+
+function groupLine(from: Point, to: Point, curve: number) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const distance = Math.hypot(dx, dy) || 1;
+  const control = {
+    x: (from.x + to.x) / 2 - (dy / distance) * curve * 2,
+    y: (from.y + to.y) / 2 + (dx / distance) * curve * 2,
+  };
+  return {
+    d: `M${from.x} ${from.y}Q${control.x} ${control.y} ${to.x} ${to.y}`,
+    middle: {
+      x: (from.x + 2 * control.x + to.x) / 4,
+      y: (from.y + 2 * control.y + to.y) / 4,
+    },
+  };
 }
 
 function polyline(points: Point[]) {

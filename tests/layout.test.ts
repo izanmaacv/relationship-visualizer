@@ -56,6 +56,55 @@ function groupingDataset(): Dataset {
   return data;
 }
 
+function factionMemberDataset(): Dataset {
+  const data = groupingDataset();
+  const template = structuredClone(data.groups[0]!);
+  const group = (
+    id: string,
+    category: "nation" | "house",
+    members: string[],
+    parent?: string,
+  ): Dataset["groups"][number] => ({
+    ...structuredClone(template),
+    id,
+    category,
+    belongs_to: parent ? [{ id: parent }] : [],
+    members: members.map((person) => ({ id: person })),
+    relations: [],
+  });
+  data.characters = data.characters.slice(0, 7);
+  data.groups = [
+    group("group_a", "nation", ["p0"]),
+    group("house_a", "house", ["p1"], "group_a"),
+    group("group_b", "nation", ["p2", "p3"]),
+    group("group_c", "nation", ["p4", "p5"]),
+  ];
+  return data;
+}
+
+function derivedGroupsDataset(): Dataset {
+  const data = factionMemberDataset();
+  data.meta.custom_relation_types = [
+    {
+      id: "x_rival",
+      label: { ja: "競争相手", en: "Rival" },
+      category: "hostile",
+      directed: false,
+      style: { color: "#991b1b", line: "solid" },
+      strength: 1,
+    },
+  ];
+  data.relations = [
+    { id: "hostile_a", type: "hostile", source: "p0", target: "p2" },
+    { id: "hostile_b", type: "hostile", source: "p0", target: "p3" },
+    { id: "spouse", type: "spouse", source: "p0", target: "p2" },
+    { id: "friend", type: "friend", source: "p0", target: "p3" },
+    { id: "custom_hostile", type: "x_rival", source: "p1", target: "p2" },
+    { id: "ancestor", type: "friend", source: "p0", target: "p1" },
+  ];
+  return data;
+}
+
 function reparentingDataset(): Dataset {
   const data = groupingDataset();
   data.characters = data.characters.slice(0, 10);
@@ -982,52 +1031,100 @@ describe("家系図", () => {
 });
 
 describe("勢力図", () => {
-  const regionOf = (result: LayoutResult, id: string) => {
-    const node = at(result, id);
-    return result.regions
-      .filter((r) => Math.hypot(r.x - node.x, r.y - node.y) < r.radius)
-      .map((r) => r.groupId);
-  };
+  it("人物ノードを作らず、各グループと未所属の人数を領域にまとめる", () => {
+    const { layout: result } = layout({ mode: "faction" }, factionMemberDataset());
+    const byId = new Map(result.regions.map((region) => [region.groupId, region]));
+    expect(result.nodes).toEqual([]);
+    expect(result.edges).toEqual([]);
+    expect(new Set(result.regions.map((region) => region.groupId))).toEqual(
+      new Set(["group_a", "house_a", "group_b", "group_c", "*unassigned"]),
+    );
+    expect(byId.get("group_a")).toMatchObject({ own: 1, count: 2 });
+    expect(byId.get("house_a")).toMatchObject({ own: 1, count: 1 });
+    expect(byId.get("group_b")).toMatchObject({ own: 2, count: 2 });
+    expect(byId.get("*unassigned")).toMatchObject({ unassigned: true, own: 1, count: 1 });
+  });
 
-  it.each(["nation", "house", "faction", "organization"] as const)("%s別で、外側の囲みが重ならない", (groupBy) => {
-    for (const time of times) {
-      const { regions } = layout({ mode: "faction", time, groupBy }).layout;
-      const tops = regions.filter((r) => r.depth === 0);
-      tops.forEach((a, i) => {
-        for (const b of tops.slice(i + 1)) {
-          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.radius + b.radius);
-        }
-      });
+  it.each([2, 3] as const)("%sDでは子領域を包含し、無関係な領域を重ねない", (dimensions) => {
+    for (const example of ["ash-tower", "twin-crowns"] as const) {
+      const data = buildExample(example);
+      for (const time of createTimeScale(data.meta).points.map((point) => point.value)) {
+        const { layout: result, snapshot } = layout({ mode: "faction", dimensions, time }, data);
+        const containers = containerTree(snapshot.groups, "nation");
+        const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, dimensions === 3 ? (a.z ?? 0) - (b.z ?? 0) : 0);
+        result.regions.forEach((a, index) => {
+          for (const b of result.regions.slice(index + 1)) {
+            const aPath = containers.has(a.groupId) ? pathToTop(a.groupId, containers) : [];
+            const bPath = containers.has(b.groupId) ? pathToTop(b.groupId, containers) : [];
+            if (aPath.includes(b.groupId)) {
+              expect(apart(a, b) + a.radius).toBeLessThanOrEqual(b.radius + 0.01);
+            } else if (bPath.includes(a.groupId)) {
+              expect(apart(a, b) + b.radius).toBeLessThanOrEqual(a.radius + 0.01);
+            } else {
+              expect(apart(a, b)).toBeGreaterThanOrEqual(a.radius + b.radius - 0.01);
+            }
+          }
+        });
+      }
     }
   });
 
-  it("寝返った人が新しい陣営の囲みへ移る", () => {
-    const konrad = (time: number) => regionOf(layout({ mode: "faction", time }).layout, "konrad");
-    expect(konrad(3)).toEqual(["rhoden"]);
-    expect(konrad(4)).toEqual(["garm_empire"]);
+  it.each(["ash-tower", "twin-crowns"] as const)("%s は時点に応じて領域の人数が変わる", (example) => {
+    const data = buildExample(example);
+    const counts = createTimeScale(data.meta).points.map((point) => {
+      const { regions } = layout({ mode: "faction", time: point.value }, data).layout;
+      return JSON.stringify(regions.map(({ groupId, count }) => [groupId, count]).sort());
+    });
+    expect(new Set(counts).size).toBeGreaterThan(1);
   });
 
-  it("下位グループを上位グループの囲みの中に置く", () => {
-    const { layout: result } = layout({ mode: "faction", time: 1 });
-    expect(regionOf(result, "viktor")).toEqual(["rhoden", "house_elster"]);
+  it("派生関係を分類して数え、祖先・子孫間は除外する", () => {
+    const { groupEdges } = layout({ mode: "faction" }, derivedGroupsDataset()).layout;
+    const derived = groupEdges.filter((edge) => edge.derived);
+    const relation = (a: string, b: string, kind: "cooperation" | "family" | "hostility") =>
+      derived.find((edge) => [edge.source, edge.target].sort().join("|") === [a, b].sort().join("|") && edge.derived?.kind === kind);
+    expect(relation("group_a", "group_b", "hostility")).toMatchObject({
+      derived: { kind: "hostility", count: 2 },
+      label: { ja: "敵対 2", en: "Hostility 2" },
+    });
+    expect(relation("group_a", "group_b", "family")?.derived?.count).toBe(1);
+    expect(relation("group_a", "group_b", "cooperation")?.derived?.count).toBe(1);
+    expect(relation("house_a", "group_b", "hostility")?.derived?.count).toBe(1);
+    expect(derived.some((edge) => [edge.source, edge.target].includes("house_a") && [edge.source, edge.target].includes("group_a"))).toBe(
+      false,
+    );
   });
 
-  it("primary を主な所属にし、直接の所属を優先する", () => {
-    const { layout: result } = layout({ mode: "faction", time: 5 });
-    expect(regionOf(result, "clara")).toEqual(["rhoden", "house_rhoden"]);
-    expect(regionOf(result, "theodor")).toEqual(["myrte"]);
+  it("明示したグループ関係が同じ組の派生関係を抑える", () => {
+    const data = derivedGroupsDataset();
+    data.groups.find((group) => group.id === "group_a")!.relations = [{ type: "ally", target: "group_b" }];
+    const { groupEdges } = layout({ mode: "faction" }, data).layout;
+    expect(
+      groupEdges.some(
+        (edge) =>
+          edge.derived &&
+          [edge.source, edge.target].sort().join("|") === "group_a|group_b",
+      ),
+    ).toBe(false);
+    expect(groupEdges.some((edge) => edge.type === "ally" && edge.source === "group_a" && edge.target === "group_b")).toBe(true);
   });
 
-  it("同盟の陣営は近く、交戦中の陣営は遠い", () => {
-    const { regions } = layout({ mode: "faction", time: 4 }).layout;
-    const gap = (x: string, y: string) => {
-      const [a, b] = [x, y].map((id) => regions.find((r) => r.groupId === id)!) as [
-        (typeof regions)[0],
-        (typeof regions)[0],
-      ];
-      return Math.hypot(a.x - b.x, a.y - b.y) - a.radius - b.radius;
-    };
-    expect(gap("rhoden", "myrte")).toBeLessThan(gap("rhoden", "garm_empire"));
+  it("subject_of の矢印は上位グループから下位グループへ向ける", () => {
+    const data = factionMemberDataset();
+    data.groups.find((group) => group.id === "group_b")!.relations = [{ type: "subject_of", target: "group_a" }];
+    const edge = layout({ mode: "faction" }, data).layout.groupEdges.find((item) => item.type === "subject_of");
+    expect(edge).toMatchObject({ source: "group_a", target: "group_b" });
+  });
+
+  it("3Dの上位領域は奥行きを使い、同時点の配置は安定する", () => {
+    const data = groupingDataset();
+    const first = layout({ mode: "faction", dimensions: 3 }, data).layout;
+    const second = layout({ mode: "faction", dimensions: 3 }, data).layout;
+    const topDepths = new Set(
+      first.regions.filter((region) => region.depth === 0).map((region) => (region.z ?? 0).toFixed(5)),
+    );
+    expect(topDepths.size).toBeGreaterThan(1);
+    expect(second.regions).toEqual(first.regions);
   });
 });
 
@@ -1091,7 +1188,9 @@ describe("3D", () => {
     expect(layoutModes.filter((m) => m.spatial).map((m) => m.id)).toEqual(["network", "faction"]);
   });
 
-  it.each(views)("%o: 人物の丸が重ならず、奥行きがあり、同じ時点なら同じ配置になる", (view) => {
+  it.each(views.filter((view) => view.mode !== "faction"))(
+    "%o: 人物の丸が重ならず、奥行きがあり、同じ時点なら同じ配置になる",
+    (view) => {
     for (const time of times) {
       const { nodes } = spatial({ ...view, time }).layout;
       nodes.forEach((a, i) => {
@@ -1101,7 +1200,8 @@ describe("3D", () => {
     const first = spatial({ ...view, time: 3 }).layout;
     expect(new Set(first.nodes.map((n) => Math.round(n.z!))).size).toBeGreaterThan(1);
     expect(spatial({ ...view, time: 3 }, structuredClone(crowns)).layout).toEqual(first);
-  });
+    },
+  );
 
   it("2Dの結果には奥行きを含めない", () => {
     for (const view of views) expect(layout(view).layout.nodes.every((n) => !("z" in n))).toBe(true);
@@ -1384,35 +1484,6 @@ describe("3D", () => {
     const edge = edges.find((e) => [e.source, e.target].sort().join() === "adele,sophie")!;
     const points = edge.source === "adele" ? arcPoints(adele!, sophie!, edge.curve) : arcPoints(sophie!, adele!, edge.curve);
     for (const p of points) expect(Math.hypot(p.x - otto!.x, p.y - otto!.y)).toBeGreaterThan(NODE_RADIUS);
-  });
-
-  it.each(["nation", "house", "faction"] as const)("勢力図の球は、%s別でも下位の球と人を含み、ほかの球と重ならない", (groupBy) => {
-    for (const time of times) {
-      const { layout: result, snapshot } = spatial({ mode: "faction", time, groupBy });
-      const parents = new Map(snapshot.groups.map((g) => [g.id, g.parents]));
-      result.regions.forEach((a, i) => {
-        for (const b of result.regions.slice(i + 1)) {
-          const nested = apart(a, b) + b.radius <= a.radius + 0.1;
-          expect(nested || apart(a, b) >= a.radius + b.radius - 0.1).toBe(true);
-          if (parents.get(b.groupId)!.includes(a.groupId)) expect(nested).toBe(true);
-        }
-        for (const n of result.nodes) {
-          const distance = apart(a, n);
-          expect(distance < a.radius - NODE_RADIUS || distance > a.radius + NODE_RADIUS).toBe(true);
-        }
-      });
-    }
-  });
-
-  it.each(["nation", "house", "faction"] as const)("勢力図は、%s別でも正面と少し斜めから見て人物と名前が重ならない", (groupBy) => {
-    const [cos, sin] = [Math.cos(Math.PI / 9), Math.sin(Math.PI / 9)];
-    for (const time of times) {
-      const { layout: result } = spatial({ mode: "faction", time, groupBy });
-      for (const side of [-1, 0, 1]) {
-        const nodes = result.nodes.map((n) => (side ? { ...n, x: n.x * cos + side * n.z! * sin } : n));
-        expect(overlapping({ ...result, nodes })).toEqual([]);
-      }
-    }
   });
 
   it("陣営の関係名は、線の途中にいる人物を避け、空いていれば中央に置く", () => {

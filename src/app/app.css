@@ -296,6 +296,21 @@ output {
   align-items: center;
   gap: 6px;
 }
+.panel li button {
+  padding: 0;
+  text-align: left;
+  color: #1d4ed8;
+  background: none;
+  border: 0;
+}
+.panel li button:hover {
+  text-decoration: underline;
+}
+.panel .group-relation-label {
+  flex: none;
+  padding-left: 7px;
+  border-left: 3px solid;
+}
 .panel i {
   flex: none;
   width: 9px;
@@ -375,7 +390,14 @@ output {
 .region {
   fill-opacity: 0.07;
   stroke-width: 1.5;
-  pointer-events: none;
+  cursor: pointer;
+}
+.region:focus-visible,
+.region.selected {
+  stroke-width: 3;
+}
+.region:focus-visible {
+  outline: none;
 }
 .frame {
   fill-opacity: 0.05;
@@ -418,6 +440,9 @@ output {
 }
 .region-title.top {
   font-size: 18px;
+}
+.region-title.selected {
+  font-weight: 700;
 }
 .person .axis {
   fill: none;
