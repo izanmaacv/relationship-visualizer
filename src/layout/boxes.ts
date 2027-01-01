@@ -277,7 +277,7 @@ interface SpatialGrid {
   rows: Map<number, number>;
 }
 
-export function spatialCellsFor(block: Block, order: Map<string, Seat>): Map<Block, Cell> {
+export function spatialCellsFor(block: Block, order: Map<string, Seat>, planar = false): Map<Block, Cell> {
   const cells = new Map<Block, Cell>();
   const missing: Block[] = [];
   let maxLayer = -1;
@@ -292,14 +292,20 @@ export function spatialCellsFor(block: Block, order: Map<string, Seat>): Map<Blo
   }
   missing.sort((a, b) => a.id.localeCompare(b.id));
   const cols = Math.ceil(Math.sqrt(missing.length));
-  const rows = Math.ceil(missing.length / cols);
-  missing.forEach((child, index) =>
-    cells.set(child, {
-      col: index % cols,
-      row: Math.floor(index / cols),
-      layer: maxLayer + 1 + Math.floor(index / (cols * rows)),
-    }),
-  );
+  if (planar) {
+    missing.forEach((child, index) =>
+      cells.set(child, { col: index % cols, row: 0, layer: maxLayer + 1 + Math.floor(index / cols) }),
+    );
+  } else {
+    const rows = Math.ceil(missing.length / cols);
+    missing.forEach((child, index) =>
+      cells.set(child, {
+        col: index % cols,
+        row: Math.floor(index / cols),
+        layer: maxLayer + 1 + Math.floor(index / (cols * rows)),
+      }),
+    );
+  }
   return cells;
 }
 
