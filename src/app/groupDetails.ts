@@ -58,7 +58,10 @@ export function groupDetails(
       return {
         key: edge.key,
         name: groupById.get(other)?.name ?? { ja: other, en: other },
-        label: style.label,
+        label:
+          edge.type === "subject_of" && edge.source === id
+            ? { ja: "従属させている", en: "Has subject" }
+            : style.label,
         color: style.color,
         derived: edge.derived !== undefined,
       };
