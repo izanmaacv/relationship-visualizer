@@ -15,6 +15,7 @@ import {
   FRAME_TITLE,
   HALF_THICKNESS,
   measureSpatialBlocks,
+  spatialCellsFor,
   visit,
   type Block,
   type Pulls,
@@ -680,11 +681,8 @@ function columnsOfSpatial(root: Block, cells: Map<string, Seat>, pitches: Map<st
     const innerRight = left + block.width - pad;
     columns.set(block.id, { left: innerLeft, right: innerRight, z: anchorZ });
     if (block.children.length === 0) return;
-    const cellOf = (child: Block): Cell => {
-      const cell = cells.get(child.id)?.cell;
-      if (!cell) throw new Error(`Missing 3D generation cell for ${child.id}`);
-      return cell;
-    };
+    const layoutCells = spatialCellsFor(block, cells);
+    const cellOf = (child: Block): Cell => layoutCells.get(child)!;
     const widths = new Map<number, number>();
     for (const child of block.children) {
       const col = cellOf(child).col;

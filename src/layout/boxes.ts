@@ -276,13 +276,37 @@ interface SpatialGrid {
   rows: Map<number, number>;
 }
 
+export function spatialCellsFor(block: Block, order: Map<string, Seat>): Map<Block, Cell> {
+  const cells = new Map<Block, Cell>();
+  const missing: Block[] = [];
+  let maxLayer = -1;
+  for (const child of block.children) {
+    const cell = order.get(child.id)?.cell;
+    if (cell) {
+      cells.set(child, cell);
+      maxLayer = Math.max(maxLayer, cell.layer);
+    } else {
+      missing.push(child);
+    }
+  }
+  missing.sort((a, b) => a.id.localeCompare(b.id));
+  const cols = Math.ceil(Math.sqrt(missing.length));
+  const rows = Math.ceil(missing.length / cols);
+  missing.forEach((child, index) =>
+    cells.set(child, {
+      col: index % cols,
+      row: Math.floor(index / cols),
+      layer: maxLayer + 1 + Math.floor(index / (cols * rows)),
+    }),
+  );
+  return cells;
+}
+
 function spatialGrid(block: Block, order: Map<string, Seat>): SpatialGrid {
   const cells = new Map<Block, Cell>();
   const columns = new Map<number, number>();
   const rows = new Map<number, number>();
-  for (const child of block.children) {
-    const cell = order.get(child.id)?.cell;
-    if (!cell) throw new Error(`Missing 3D cell for ${child.id}`);
+  for (const [child, cell] of spatialCellsFor(block, order)) {
     cells.set(child, cell);
     columns.set(cell.col, Math.max(columns.get(cell.col) ?? 0, child.width));
     rows.set(cell.row, Math.max(rows.get(cell.row) ?? 0, child.height));
