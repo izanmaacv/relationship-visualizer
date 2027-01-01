@@ -203,6 +203,7 @@ Write “believed to be the birth mother, later revealed to be the foster mother
 
 - Group relations are `ally`, `hostile`, `at_war`, and `subject_of` (author `subject_of` on the subordinate side).
 - Faction mode displays membership counts and group relations. Derived lines from person relations are display-only; this does not change format `1.1`.
+- In 3D faction mode, overlapping region labels are omitted; relation names are shown only for edges touching the selected group, or explicit edges when none is selected.
 - People in a child group also count as members of its parent groups; do not duplicate memberships.
 - Direct memberships take priority over memberships through a parent group.
 - If a person directly belongs to multiple groups of the same category at once, set `"primary": true` on the main one.

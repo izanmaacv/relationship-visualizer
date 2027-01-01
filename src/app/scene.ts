@@ -34,6 +34,7 @@ import { arcPoints, clearSpot, freeSpot } from "../layout/route.ts";
 import type { Box, LayoutEdge, LayoutNode, LayoutRegion, LayoutResult, Point } from "../layout/types.ts";
 import type { DiagramProps } from "./Diagram.tsx";
 import { hideGroups } from "./groupFilter.ts";
+import { groupRelationNames, pickLabels, type LabelBox } from "./labelDeclutter.ts";
 import { pickRegion } from "./regionPicking.ts";
 import { labelSprite, onPerson, personSprite, type PersonLook } from "./sprites.ts";
 import { clickSlop } from "./gesture.ts";
@@ -222,7 +223,15 @@ export class SpaceScene {
   private goal?: Viewpoint;
   private nodes: LayoutNode[] = [];
   /** 陣営同士の関係名。見る向きに合わせて、線の上の空いた所へ動かす */
-  private relationNames: { label: Sprite; start: Vector3; end: Vector3; box: Box }[] = [];
+  private relationNames: {
+    id: string;
+    priority: number;
+    label: Sprite;
+    start: Vector3;
+    end: Vector3;
+    box: Box;
+  }[] = [];
+  private regionLabels: { region: LayoutRegion; title: Sprite; count: Sprite }[] = [];
   /** 相関図・家系図の関係名。画面内の空きと視点に合わせて毎フレーム置き直す */
   private edgeLabelCandidates: EdgeLabelCandidate[] = [];
   private edgeLabelSprites = new Map<string, Sprite>();
@@ -259,6 +268,8 @@ export class SpaceScene {
     this.controls.dispose();
     for (const group of [this.people, this.lines, this.surroundings]) clear(group);
     this.edgeLabelSprites.clear();
+    this.regionLabels = [];
+    this.relationNames = [];
     this.materials.dispose();
     this.renderer.dispose();
   }
@@ -464,7 +475,6 @@ export class SpaceScene {
   }
 
   private placeRelationNames(pixelsPerUnit: number) {
-    if (this.relationNames.length === 0 && this.edgeLabelCandidates.length === 0) return;
     this.camera.updateMatrixWorld();
     const onScreen = (at: Vector3, box: Box) => {
       const seen = at.clone().applyMatrix4(this.camera.matrixWorldInverse);
@@ -479,28 +489,70 @@ export class SpaceScene {
       };
     };
     const { clientWidth, clientHeight } = this.canvas;
+    const bounds = { halfWidth: clientWidth / 2, halfHeight: clientHeight / 2 };
     const onCanvas = ({ x, y, box }: Point & { box: Box }) =>
       x + box.halfWidth >= -clientWidth / 2 &&
       x - box.halfWidth <= clientWidth / 2 &&
       y + box.bottom >= -clientHeight / 2 &&
       y - box.top <= clientHeight / 2;
+    const projectSprite = (sprite: Sprite) => {
+      const { width, height } = sprite.userData as { width: number; height: number };
+      const projected = onScreen(sprite.position, {
+        halfWidth: width / 2,
+        top: height / 4,
+        bottom: height / 4,
+      });
+      projected.x += (0.5 - sprite.center.x) * projected.box.halfWidth * 2;
+      return projected;
+    };
+    const countRange = this.regionLabels.reduce(
+      (range, { region }) => Math.max(range, region.count + 1),
+      1,
+    );
+    const regionBoxes: LabelBox[] = this.regionLabels.flatMap(({ region, title, count }) => {
+      const [titleAt, countAt] = [projectSprite(title), projectSprite(count)];
+      if (titleAt.depth <= 0 || countAt.depth <= 0) return [];
+      const left = Math.min(titleAt.x - titleAt.box.halfWidth, countAt.x - countAt.box.halfWidth);
+      const right = Math.max(titleAt.x + titleAt.box.halfWidth, countAt.x + countAt.box.halfWidth);
+      const top = Math.min(titleAt.y - titleAt.box.top, countAt.y - countAt.box.top);
+      const bottom = Math.max(titleAt.y + titleAt.box.bottom, countAt.y + countAt.box.bottom);
+      const y = (top + bottom) / 2;
+      return [
+        {
+          id: region.groupId,
+          x: (left + right) / 2,
+          y,
+          halfWidth: (right - left) / 2,
+          top: y - top,
+          bottom: bottom - y,
+          priority:
+            (region.groupId === this.content?.selectedGroup ? 2 * countRange : 0) +
+            (region.depth === 0 ? countRange : 0) +
+            region.count,
+        },
+      ];
+    });
+    const keptRegionLabels = pickLabels(regionBoxes, bounds);
+    for (const { region, title, count } of this.regionLabels) {
+      title.visible = count.visible = keptRegionLabels.has(region.groupId);
+    }
+    const fixed = regionBoxes
+      .filter(({ id }) => keptRegionLabels.has(id))
+      .map(({ id: _id, priority: _priority, ...box }) => box);
     const people = this.nodes
       .map((n) => onScreen(toVector(n), n.box))
       .filter((person) => person.depth > 0 && onCanvas(person));
     const titles = this.surroundings.children
-      .filter((child) => child instanceof Sprite)
-      .map((sprite) => {
-        const { width, height } = sprite.userData as { width: number; height: number };
-        const title = onScreen(sprite.position, { halfWidth: width / 2, top: height / 4, bottom: height / 4 });
-        title.x += (0.5 - sprite.center.x) * title.box.halfWidth * 2;
-        return title;
-      })
+      .filter((child): child is Sprite => child instanceof Sprite && child.visible)
+      .map(projectSprite)
       .filter((title) => title.depth > 0 && onCanvas(title));
     const visible = ({ x, y, box }: Point & { box: Box }) =>
       Math.abs(x) + box.halfWidth <= clientWidth / 2 &&
       y - box.top >= -clientHeight / 2 &&
       y + box.bottom <= clientHeight / 2;
-    for (const { label, start, end, box } of this.relationNames) {
+    for (const { label } of this.relationNames) label.visible = false;
+    const positionedNames = new Set<string>();
+    for (const { id, label, start, end, box } of this.relationNames) {
       const [from, to] = [onScreen(start, box), onScreen(end, box)];
       if (from.depth <= 0 || to.depth <= 0) continue;
       const larger = from.depth < to.depth ? from.box : to.box;
@@ -508,8 +560,29 @@ export class SpaceScene {
       // 画面上の割合を、遠近を考えて空間での割合に直す
       const along = (spot * from.depth) / (to.depth + spot * (from.depth - to.depth));
       label.position.lerpVectors(start, end, along);
+      positionedNames.add(id);
     }
+    const relationBoxes: LabelBox[] = this.relationNames.flatMap(({ id, priority, label, box }) => {
+      if (!positionedNames.has(id)) return [];
+      const at = onScreen(label.position, box);
+      return at.depth > 0 && onCanvas(at)
+        ? [
+            {
+              id,
+              priority,
+              x: at.x,
+              y: at.y,
+              halfWidth: at.box.halfWidth,
+              top: at.box.top,
+              bottom: at.box.bottom,
+            },
+          ]
+        : [];
+    });
+    const keptRelationNames = pickLabels(relationBoxes, bounds, fixed);
+    for (const { id, label } of this.relationNames) label.visible = keptRelationNames.has(id);
     const placed: { x: number; y: number; box: Box }[] = this.relationNames.flatMap(({ label, box }) => {
+      if (!label.visible) return [];
       const at = onScreen(label.position, box);
       return at.depth > 0 && onCanvas(at) ? [{ x: at.x, y: at.y, box: at.box }] : [];
     });
@@ -718,8 +791,14 @@ export class SpaceScene {
   private groupStrokes(lang: string): Stroke[] {
     const regions = new Map(this.layout!.regions.map((r) => [r.groupId, r]));
     const { selectedGroup, showDerived = true } = this.content!;
-    return this.layout!.groupEdges.flatMap((edge) => {
-      if (!showDerived && edge.derived) return [];
+    const edges = groupRelationNames(
+      this.layout!.groupEdges.filter((edge) => showDerived || !edge.derived),
+      selectedGroup,
+    );
+    const strength = (edge: (typeof edges)[number]) =>
+      edge.derived?.count ?? groupEdgeStyle(edge).width;
+    const maxStrength = edges.reduce((maximum, edge) => Math.max(maximum, strength(edge)), 0);
+    return edges.flatMap((edge) => {
       const [a, b] = [regions.get(edge.source), regions.get(edge.target)];
       if (!a || !b) return [];
       const from = toVector(a);
@@ -733,7 +812,16 @@ export class SpaceScene {
       const box = { halfWidth: textWidth(text, 16) / 2, top: 8, bottom: 8 };
       label.position.copy(path.middle);
       this.lines.add(label);
-      this.relationNames.push({ label, start: path.start, end: path.end, box });
+      this.relationNames.push({
+        id: edge.key,
+        priority: edge.derived
+          ? maxStrength + edge.derived.count
+          : 2 * maxStrength + style.width,
+        label,
+        start: path.start,
+        end: path.end,
+        box,
+      });
       const highlighted = edge.source === selectedGroup || edge.target === selectedGroup;
       return [
         {
@@ -751,6 +839,7 @@ export class SpaceScene {
   private drawSurroundings() {
     clear(this.surroundings);
     this.regionMeshes = [];
+    this.regionLabels = [];
     const { view } = this.content!;
     const { regions, frames = [], directions = [] } = this.layout!;
     const groups = new Map(view.snapshot.groups.map((g) => [g.id, g]));
@@ -775,14 +864,15 @@ export class SpaceScene {
       this.regionMeshes.push(sphere);
       this.surroundings.add(sphere);
       const labelAt = { ...region, y: region.y - region.radius + 12 };
-      title(region.groupId, labelAt, region.depth === 0 ? 24 : 16);
+      const regionTitle = title(region.groupId, labelAt, region.depth === 0 ? 18 : 13);
       const countLabel = labelSprite(
         `${region.count} ${view.request.lang === "ja" ? "人" : region.count === 1 ? "person" : "people"}`,
         group?.color ?? "#64748b",
-        region.depth === 0 ? 15 : 12,
+        region.depth === 0 ? 13 : 11,
       );
       countLabel.position.copy(toVector({ ...labelAt, y: labelAt.y + 18 }));
       this.surroundings.add(countLabel);
+      this.regionLabels.push({ region, title: regionTitle, count: countLabel });
     }
     for (const frame of frames) {
       const { x, y, z = 0, halfWidth, halfHeight, halfDepth = 1, depth } = frame;
