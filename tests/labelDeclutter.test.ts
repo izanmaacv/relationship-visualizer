@@ -10,28 +10,55 @@ function box(id: string, x: number, priority = 1): LabelBox {
 
 describe("pickLabels", () => {
   it("drops overlapping lower-priority labels", () => {
-    expect(pickLabels([box("low", 0, 1), box("high", 0, 2)], bounds)).toEqual(new Set(["high"]));
+    expect(pickLabels([box("low", 0, 1), box("high", 0, 2)], bounds)).toEqual(new Map([["high", 0]]));
   });
 
   it("keeps non-overlapping labels", () => {
-    expect(pickLabels([box("left", -20), box("right", 20)], bounds)).toEqual(new Set(["left", "right"]));
+    expect(pickLabels([box("left", -20), box("right", 20)], bounds)).toEqual(
+      new Map([
+        ["left", 0],
+        ["right", 0],
+      ]),
+    );
   });
 
   it("drops labels extending beyond the bounds", () => {
-    expect(pickLabels([box("outside", 45)], bounds)).toEqual(new Set());
+    expect(pickLabels([box("outside", 45)], bounds)).toEqual(new Map());
   });
 
   it("treats fixed labels as blockers", () => {
     const fixed = [{ x: 0, y: 0, halfWidth: 8, top: 5, bottom: 5 }];
-    expect(pickLabels([box("blocked", 0)], bounds, fixed)).toEqual(new Set());
+    expect(pickLabels([box("blocked", 0)], bounds, fixed)).toEqual(new Map());
   });
 
   it("breaks priority ties by id, independent of input order", () => {
     const reversed = [box("z", -20), box("a", 20)];
     const first = pickLabels(reversed, bounds);
     const second = pickLabels([...reversed].reverse(), bounds);
-    expect([...first]).toEqual(["a", "z"]);
+    expect([...first]).toEqual([
+      ["a", 0],
+      ["z", 0],
+    ]);
     expect(second).toEqual(first);
+  });
+
+  it("chooses the first available alternative when earlier positions are blocked", () => {
+    const candidate = { ...box("move", 0), alternatives: [{ x: 20, y: 0 }, { x: -30, y: 0 }] };
+    const fixed = [
+      { x: 0, y: 0, halfWidth: 8, top: 5, bottom: 5 },
+      { x: 20, y: 0, halfWidth: 8, top: 5, bottom: 5 },
+    ];
+    expect(pickLabels([candidate], bounds, fixed)).toEqual(new Map([["move", 2]]));
+  });
+
+  it("hides a label when every alternative is blocked", () => {
+    const candidate = { ...box("blocked", 0), alternatives: [{ x: 20, y: 0 }, { x: -30, y: 0 }] };
+    const fixed = [
+      { x: 0, y: 0, halfWidth: 8, top: 5, bottom: 5 },
+      { x: 20, y: 0, halfWidth: 8, top: 5, bottom: 5 },
+      { x: -30, y: 0, halfWidth: 8, top: 5, bottom: 5 },
+    ];
+    expect(pickLabels([candidate], bounds, fixed)).toEqual(new Map());
   });
 });
 
