@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.8.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.8.0`、対応する `FORMAT_VERSION` は `1.4` です。状態ごとに人物の `importance` を変更でき、主要人物のみの表示を時点に合わせて更新します。
+- **English:** App `APP_VERSION` is `1.8.0`; supported `FORMAT_VERSION` is `1.4`. Character `importance` can change by state, updating the main-only view at each time point.
+
 ## 1.7.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.7.0`、対応する `FORMAT_VERSION` は `1.3` です。人物に `importance` を設定し、主要人物だけを残したデータから配置とグループ人数・関係を再計算できます。

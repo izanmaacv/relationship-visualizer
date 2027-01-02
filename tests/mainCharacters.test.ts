@@ -63,4 +63,23 @@ describe("mainCharactersOnly", () => {
     expect(hasMinorCharacters(dataset)).toBe(false);
     expect(mainCharactersOnly(dataset)).toEqual(dataset);
   });
+
+  it("keeps a top-level minor who becomes main in a later state", () => {
+    const dataset = buildExample("ash-tower");
+    const character = dataset.characters.find((person) => person.id === "kai")!;
+    character.importance = "minor";
+    character.states.push({ from: "vol3", importance: "main" });
+
+    expect(hasMinorCharacters(dataset)).toBe(true);
+    expect(mainCharactersOnly(dataset).characters.some((person) => person.id === character.id)).toBe(true);
+  });
+
+  it("removes a base-state minor who never becomes main", () => {
+    const dataset = buildExample("ash-tower");
+    const character = dataset.characters.find((person) => person.id === "kai")!;
+    character.states = [{ ...character.states[0]!, from: undefined, importance: "minor" }];
+    dataset.characters = [character];
+
+    expect(mainCharactersOnly(dataset).characters).toEqual([]);
+  });
 });

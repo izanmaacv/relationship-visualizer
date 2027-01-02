@@ -34,6 +34,7 @@ export interface Snapshot {
 export interface SnapshotOptions {
   time: number;
   spoilerGuard: boolean;
+  characters?: "all" | "main";
 }
 
 const start = (scale: TimeScale, time: string | undefined) =>
@@ -127,11 +128,18 @@ function siblingKind(
 
 export function createSnapshot(dataset: Dataset, options: SnapshotOptions): Snapshot {
   const scale = createTimeScale(dataset.meta);
+  const characterStates = new Map<string, CharacterState>();
+  const importanceById = new Map<string, "main" | "minor">();
+  for (const character of dataset.characters) {
+    const state = resolveState(scale, character.states, options);
+    characterStates.set(character.id, state);
+    importanceById.set(character.id, state.importance ?? character.importance ?? "main");
+  }
 
   const characters = dataset.characters.flatMap((c): VisibleCharacter[] => {
     if (!isPresent(scale, c, options)) return [];
-    const state = resolveState(scale, c.states, options);
-    if (!state.name) return [];
+    const state = characterStates.get(c.id)!;
+    if (!state.name || (options.characters === "main" && importanceById.get(c.id) === "minor")) return [];
     const birthKnown = isActive(scale, { reveal_at: c.birth?.reveal_at }, options);
     return [{ ...state, id: c.id, name: state.name, birth: birthKnown ? c.birth : undefined }];
   });
@@ -141,12 +149,38 @@ export function createSnapshot(dataset: Dataset, options: SnapshotOptions): Snap
     (r) => characterIds.has(r.source) && characterIds.has(r.target) && isActive(scale, r, options),
   );
 
-  const resolvedGroups = dataset.groups.flatMap((group) => {
+  let resolvedGroups = dataset.groups.flatMap((group) => {
     if (!isPresent(scale, group, options)) return [];
     const state = resolveState(scale, group.states, options);
     if (!state.name || state.status === "dissolved") return [];
     return [{ group, state }];
   });
+  if (options.characters === "main") {
+    const groupsById = new Map(resolvedGroups.map(({ group }) => [group.id, group]));
+    const keptGroupIds = new Set(
+      resolvedGroups
+        .filter(
+          ({ group }) =>
+            group.members.length === 0 || group.members.some((member) => importanceById.get(member.id) !== "minor"),
+        )
+        .map(({ group }) => group.id),
+    );
+    const pending = [...keptGroupIds];
+    for (let index = 0; index < pending.length; index++) {
+      const group = groupsById.get(pending[index]!);
+      for (const parent of group?.belongs_to ?? []) {
+        if (
+          groupsById.has(parent.id) &&
+          isActive(scale, parent, options) &&
+          !keptGroupIds.has(parent.id)
+        ) {
+          keptGroupIds.add(parent.id);
+          pending.push(parent.id);
+        }
+      }
+    }
+    resolvedGroups = resolvedGroups.filter(({ group }) => keptGroupIds.has(group.id));
+  }
   const groupIds = new Set(resolvedGroups.map(({ group }) => group.id));
   const groups: VisibleGroup[] = resolvedGroups.map(({ group: g, state }) => {
     return {

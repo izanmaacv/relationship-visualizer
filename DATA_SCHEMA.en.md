@@ -1,6 +1,6 @@
 [日本語](DATA_SCHEMA.md) | English
 
-# Data schema (format 1.3)
+# Data schema (format 1.4)
 
 How to write JSON in a work's repository. See `examples/ash-tower/` for a complete example.
 
@@ -57,7 +57,7 @@ Let `t` be the selected time.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | Yes | Data format version (current: `1.3`; `0.1` is legacy) |
+| `schema_version` | Yes | Data format version (current: `1.4`; `0.1` is legacy) |
 | `id` / `title` | Yes | Work ID and title |
 | `default_lang` / `supported_langs` | Yes | Default and supported languages |
 | `timeline_mode` | Yes | `discrete` (volumes/chapters) or `continuous` (years/dates) |
@@ -80,7 +80,7 @@ Let `t` be the selected time.
 | `layout.faction.group_by_changes` | Format `1.2` or later. An array of `{ "from": "vol3", "group_by": "faction" }`; times must be in timeline order. |
 | `layout.network.direction_by_changes` | Format `1.2` or later. An array of `{ "from": "vol3", "direction_by": "none" }`; `direction_by` is `nation`, `house`, `faction`, `organization`, or `none`. Times must be in timeline order. |
 
-With the `main` character filter, groups without a remaining character are removed, except ancestors of groups with a remaining character.
+With the `main` character filter, people who are never main and groups without a main person are removed before layout. At each time, people whose effective importance is minor and groups whose members are all minor are also hidden. Ancestors of kept child groups remain.
 
 ```json
 {
@@ -145,18 +145,19 @@ Reference only time IDs defined here.
 |---|---|---|
 | `id` | Yes | Person ID |
 | `appear_at` | Yes | When readers first see the person |
-| `importance` | Optional | `main` or `minor`; defaults to `main`. Applies to the whole person and is not time-dependent. |
+| `importance` | Optional | `main` or `minor`; defaults to `main` at all times. A state value overrides it from that state onward. |
 | `birth` | Optional | `at` (birth date/year), `order` (sibling order), and `reveal_at` |
 | `states` | Yes | Information that changes over time |
 | `relations` | Yes | Relations authored from this person's side; use `[]` if none |
 
 ### Fields in `states`
 
-`name`, `aliases`, `title`, `rank`, `status`, `summary` (1–3 lines), and `external_links`.
+`importance` (format `1.4` or later), `name`, `aliases`, `title`, `rank`, `status`, `summary` (1–3 lines), and `external_links`.
 
 - The first state needs `name` and `status`.
 - Later states contain **only changed fields**. Omitted fields keep their previous values.
 - For each field, use the eligible value with the latest `from`. If `from` ties, use the one with the later `reveal_at`.
+- `importance` is `main` or `minor`. The state value takes precedence, then the person-level value, then `main`. With spoiler guard on, a state is not used before its `reveal_at`.
 - `status` is `alive`, `dead`, `missing`, `left`, or `unknown`.
 - External link URLs must start with `https://` or `http://`.
 
@@ -272,6 +273,7 @@ This file combines data that passed validation. Omitted `reveal_at` values are f
 
 | Format | Added field |
 |---|---|
+| `1.4` | `characters[].states[].importance` |
 | `1.3` | `characters[].importance`, `layout.characters` |
 | `1.2` | `layout.faction.group_by_changes`, `layout.network.direction_by_changes` |
 | `1.1` | `category_labels` |

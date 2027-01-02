@@ -140,6 +140,27 @@ describe("main character filter fields", () => {
   });
 });
 
+describe("time-dependent character importance", () => {
+  it("rejects states.importance before format 1.4", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.3";
+      character(s, "kai").states[0]!.importance = "minor";
+    });
+    expect(messages(source, "error")).toContain(
+      'states の importance は形式 1.4 以降で使えます。schema_version を "1.4" にしてください',
+    );
+  });
+
+  it("accepts states.importance in format 1.4 and retains it in the built dataset", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.4";
+      character(s, "kai").states[0]!.importance = "minor";
+    });
+    expect(messages(source, "error")).toEqual([]);
+    expect(buildDataset(source).characters.find((person) => person.id === "kai")?.states[0]?.importance).toBe("minor");
+  });
+});
+
 describe("エラー", () => {
   it.each<[string, RegExp, (s: SourceDataset) => void]>([
     ["存在しない人物", /存在しない人物/, (s) => (character(s, "kai").relations[0]!.target = "nobody")],
