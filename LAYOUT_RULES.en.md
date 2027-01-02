@@ -18,7 +18,7 @@ Steps 1, 3, and 4 are shared by all modes. Only step 2 differs. Existing librari
 - The same data, time, mode, and settings always produce the same layout, regardless of which time point was visited first.
 - Network mode starts from reference positions computed from the whole dataset and adjusts only visible people. Faction mode uses stable group reference positions.
 - Changing a type or group-tag visibility does not rearrange people. Changes to time, mode, spoiler setting, or N-hop center/range do.
-- The main-character filter recomputes positions, generations, group region sizes/counts, and derived relations from reduced data. It removes groups without a main member unless they contain a descendant group with a main member.
+- The main-character filter lays out data after removing people who are never main. At each time it also hides people who have become minor and groups whose members are all minor, then updates positions, generations, counts, and derived relations. Group-box order is based on the whole-period reduced data.
 - Time and spoiler setting carry over when changing modes.
 - The UI remains interactive during layout calculation.
 

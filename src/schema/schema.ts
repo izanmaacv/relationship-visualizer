@@ -27,6 +27,7 @@ export const characterStatus = z.enum(["alive", "dead", "missing", "left", "unkn
 const characterState = z.strictObject({
   from: time.optional(),
   reveal_at: time.optional(),
+  importance: z.enum(["main", "minor"]).optional(),
   name: localized.optional(),
   aliases: localizedList.optional(),
   title: localized.optional(),

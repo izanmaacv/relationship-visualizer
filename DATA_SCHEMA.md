@@ -1,6 +1,6 @@
 日本語 | [English](DATA_SCHEMA.en.md)
 
-# データ仕様（データ形式 1.3）
+# データ仕様（データ形式 1.4）
 
 作品リポジトリに置くJSONの書き方です。実例は `examples/ash-tower/` にあります。
 
@@ -57,7 +57,7 @@ dataset-xxx/
 
 | 項目 | 必須 | 内容 |
 |---|---|---|
-| `schema_version` | 必須 | データ形式の版（現行は `1.3`、`0.1` は旧形式） |
+| `schema_version` | 必須 | データ形式の版（現行は `1.4`、`0.1` は旧形式） |
 | `id` / `title` | 必須 | 作品IDと作品名 |
 | `default_lang` / `supported_langs` | 必須 | 既定の言語と対応言語 |
 | `timeline_mode` | 必須 | `discrete`（巻・章）または `continuous`（年・日付） |
@@ -80,7 +80,7 @@ dataset-xxx/
 | `layout.faction.group_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "group_by": "faction" }` の配列。時点は時間軸順に並べます。 |
 | `layout.network.direction_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "direction_by": "none" }` の配列。`direction_by` は `nation` / `house` / `faction` / `organization` / `none`。時点は時間軸順に並べます。 |
 
-人物フィルターが `main` のとき、残る人物がいないグループは削除します。ただし、残る人物がいる下位グループを含む上位グループは残します。
+人物フィルターが `main` のとき、全期間を通じて主要人物にならない人物と、主要人物が残らないグループを配置前に除きます。時点ごとに脇役になった人物と、全メンバーが脇役のグループも隠します。残る下位グループを含む上位グループは残します。
 
 ```json
 {
@@ -145,18 +145,19 @@ dataset-xxx/
 |---|---|---|
 | `id` | 必須 | 人物ID |
 | `appear_at` | 必須 | 読者の前に登場する時点 |
-| `importance` | 任意 | `main` / `minor`。省略時は `main`。人物全体に適用し、時点では変わりません |
+| `importance` | 任意 | `main` / `minor`。省略時は全時点で `main`。状態に指定した値は、その時点以降の人物フィルターを上書きします |
 | `birth` | 任意 | `at`（生年）、`order`（兄弟の並び順）、`reveal_at` |
 | `states` | 必須 | 時期によって変わる情報 |
 | `relations` | 必須 | この人物の側に書く関係。なければ `[]` |
 
 ### `states` に書ける項目
 
-`name`、`aliases`、`title`（肩書）、`rank`（身分）、`status`、`summary`（1〜3行）、`external_links`
+`importance`（形式 `1.4` 以降）、`name`、`aliases`、`title`（肩書）、`rank`（身分）、`status`、`summary`（1〜3行）、`external_links`
 
 - 最初の `states` には `name` と `status` が必要です。
 - 2つ目以降は、**変わった項目だけ**を書きます。書かなかった項目は前の値を引き継ぎます。
 - 項目ごとに、判定を通った中で `from` が最も新しい値を使います。同じ `from` なら `reveal_at` が遅い値を使います。
+- `importance` は `main` / `minor`。時点の値、省略時は人物全体の値、どちらもなければ `main` です。ネタバレ防止ONでは `reveal_at` 前の状態は使いません。
 - `status` は `alive`、`dead`、`missing`（失踪）、`left`（退場）、`unknown` のいずれかです。
 - 外部リンクのURLは `https://` または `http://` だけを許可します。
 
@@ -272,6 +273,7 @@ dataset-xxx/
 
 | 形式 | 追加項目 |
 |---|---|
+| `1.4` | `characters[].states[].importance` |
 | `1.3` | `characters[].importance`、`layout.characters` |
 | `1.2` | `layout.faction.group_by_changes`、`layout.network.direction_by_changes` |
 | `1.1` | `category_labels` |

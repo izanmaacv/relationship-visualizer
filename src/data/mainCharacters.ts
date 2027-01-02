@@ -1,13 +1,23 @@
 import type { Dataset } from "../schema/schema.ts";
 
 export function hasMinorCharacters(dataset: Dataset): boolean {
-  return dataset.characters.some((character) => character.importance === "minor");
+  return dataset.characters.some(
+    (character) =>
+      character.importance === "minor" || character.states.some((state) => state.importance === "minor"),
+  );
 }
 
 export function mainCharactersOnly(dataset: Dataset): Dataset {
   if (!hasMinorCharacters(dataset)) return dataset;
 
-  const characters = dataset.characters.filter((character) => character.importance !== "minor");
+  const characters = dataset.characters.filter(
+    (character) =>
+      !(
+        (character.importance === "minor" ||
+          character.states.some((state) => state.from === undefined && state.importance === "minor")) &&
+        !character.states.some((state) => state.importance === "main")
+      ),
+  );
   const characterIds = new Set(characters.map((character) => character.id));
   const groupsById = new Map(dataset.groups.map((group) => [group.id, group]));
   const keptGroupIds = new Set(

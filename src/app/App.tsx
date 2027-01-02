@@ -357,6 +357,7 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     ...(spatial && { dimensions }),
     time,
     spoilerGuard,
+    ...(hasMinor && { characters: characterFilter }),
     lang,
     ...(mode === "network" && { directionBy, arrangement }),
     ...(mode === "tree" && { focus: selected, generations }),

@@ -84,6 +84,16 @@ export function validateDataset({ meta, characters, groups }: SourceDataset): Is
   if (!supportsCharacterFilter && meta.layout?.characters !== undefined) {
     error("meta.layout.characters", 'layout.characters は形式 1.3 以降で使えます。schema_version を "1.3" にしてください');
   }
+  const supportsStateImportance = schemaMajor > 1 || (schemaMajor === 1 && schemaMinor >= 4);
+  if (
+    !supportsStateImportance &&
+    characters.some((character) => character.states.some((state) => state.importance !== undefined))
+  ) {
+    error(
+      "characters.states.importance",
+      'states の importance は形式 1.4 以降で使えます。schema_version を "1.4" にしてください',
+    );
+  }
 
   const scale = createTimeScale(meta);
   const types = relationTypesFor(meta);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildDataset } from "../src/data/build.ts";
+import { mainCharactersOnly } from "../src/data/mainCharacters.ts";
 import { personDetails } from "../src/app/personDetails.ts";
+import type { Dataset } from "../src/schema/schema.ts";
 import { createSnapshot } from "../src/time/snapshot.ts";
 import { createTimeScale } from "../src/time/timeScale.ts";
 import { buildExample, dissolvingGroupDataset, loadExample } from "./helpers.ts";
@@ -84,6 +86,103 @@ describe("見本の正解表", () => {
     expect(across(true, (s) => league(s)?.name.ja)).toEqual([undefined, band, band, name, name]);
     expect(across(false, (s) => league(s)?.name.ja)).toEqual(Array(5).fill(name));
     expect(across(true, (s) => league(s)?.members.length)).toEqual([undefined, 0, 0, 1, 1]);
+  });
+});
+
+describe("時点ごとの主要人物フィルター", () => {
+  const timeAt = (data: Dataset, id: string) =>
+    createTimeScale(data.meta).points.find((point) => point.id === id)!.value;
+
+  it("状態で脇役になった人物とその関係だけを、その時点から隠す", () => {
+    const data = buildExample("ash-tower");
+    const kai = data.characters.find((character) => character.id === "kai")!;
+    kai.states.push({ from: "vol3", importance: "minor" });
+    data.relations.push({ id: "importance_friend", type: "friend", source: "kai", target: "rena" });
+    const reduced = mainCharactersOnly(data);
+    const at = (point: string, characters: "all" | "main") =>
+      createSnapshot(reduced, { time: timeAt(data, point), spoilerGuard: true, characters });
+
+    expect(at("vol1", "main").characters.some((character) => character.id === "kai")).toBe(true);
+    expect(at("vol3", "main").characters.some((character) => character.id === "kai")).toBe(false);
+    expect(at("vol3", "all").characters.some((character) => character.id === "kai")).toBe(true);
+    expect(at("vol3", "main").relations.some((relation) => relation.id === "importance_friend")).toBe(false);
+    expect(at("vol3", "all").relations.some((relation) => relation.id === "importance_friend")).toBe(true);
+  });
+
+  it("hides all-minor groups, keeps their ancestors for kept children, and retains late-member and empty groups", () => {
+    const data = buildExample("ash-tower");
+    const kai = data.characters.find((character) => character.id === "kai")!;
+    kai.states.push({ from: "vol3", importance: "minor" });
+    const late = {
+      ...structuredClone(data.characters[0]!),
+      id: "late",
+      appear_at: "vol3",
+      states: [{ from: "vol1", name: { ja: "遅れて登場", en: "Late arrival" }, status: "alive" as const }],
+      relations: [],
+    };
+    const template = structuredClone(data.groups[0]!);
+    const group = (
+      id: string,
+      members: Dataset["groups"][number]["members"],
+      belongs_to: Dataset["groups"][number]["belongs_to"] = [],
+    ): Dataset["groups"][number] => ({
+      ...structuredClone(template),
+      id,
+      category: "nation",
+      appear_at: "vol1",
+      states: [{ from: "vol1", name: { ja: id, en: id }, status: "active" }],
+      belongs_to,
+      members,
+      relations: [],
+    });
+    data.characters.push(late);
+    data.groups = [
+      group("only_kai", [{ id: "kai", from: "vol4" }]),
+      group("parent", [{ id: "kai" }]),
+      group("child", [{ id: "rena" }], [{ id: "parent", from: "vol1" }]),
+      group("late_group", [{ id: "late" }]),
+      group("empty_group", []),
+    ];
+    const at = (point: string) =>
+      createSnapshot(data, { time: timeAt(data, point), spoilerGuard: true, characters: "main" });
+    const first = at("vol1");
+    const later = at("vol3");
+    const all = createSnapshot(data, { time: timeAt(data, "vol3"), spoilerGuard: true, characters: "all" });
+
+    expect(first.groups.map((group) => group.id)).toContain("only_kai");
+    expect(first.groups.find((group) => group.id === "late_group")?.members).toEqual([]);
+    expect(first.groups.map((group) => group.id)).toContain("empty_group");
+    expect(later.groups.map((group) => group.id)).not.toContain("only_kai");
+    expect(later.groups.map((group) => group.id)).toEqual(["parent", "child", "late_group", "empty_group"]);
+    expect(later.groups.find((group) => group.id === "child")?.parents).toEqual(["parent"]);
+    expect(all.groups.map((group) => group.id)).toContain("only_kai");
+  });
+
+  it("keeps a top-level minor who becomes main later and applies the state value", () => {
+    const data = buildExample("ash-tower");
+    const kai = data.characters.find((character) => character.id === "kai")!;
+    kai.importance = "minor";
+    kai.states.push({ from: "vol3", importance: "main" });
+    const reduced = mainCharactersOnly(data);
+    const at = (point: string) =>
+      createSnapshot(reduced, { time: timeAt(data, point), spoilerGuard: true, characters: "main" });
+
+    expect(reduced.characters.some((character) => character.id === "kai")).toBe(true);
+    expect(at("vol2").characters.some((character) => character.id === "kai")).toBe(false);
+    expect(at("vol3").characters.some((character) => character.id === "kai")).toBe(true);
+  });
+
+  it("uses the spoiler-visible importance state", () => {
+    const data = buildExample("ash-tower");
+    const kai = data.characters.find((character) => character.id === "kai")!;
+    kai.states.push({ from: "vol3", reveal_at: "vol4", importance: "minor" });
+    const reduced = mainCharactersOnly(data);
+    const at = (point: string, spoilerGuard: boolean) =>
+      createSnapshot(reduced, { time: timeAt(data, point), spoilerGuard, characters: "main" });
+
+    expect(at("vol3", true).characters.some((character) => character.id === "kai")).toBe(true);
+    expect(at("vol3", false).characters.some((character) => character.id === "kai")).toBe(false);
+    expect(at("vol4", true).characters.some((character) => character.id === "kai")).toBe(false);
   });
 });
 

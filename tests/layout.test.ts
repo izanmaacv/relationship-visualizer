@@ -83,6 +83,44 @@ it("recomputes faction counts and network positions from main characters only", 
   expect(positions(dataset)).toEqual(positions(withoutMinor));
 });
 
+it("updates faction counts when a character becomes minor at a later time", () => {
+  const data = buildExample("ash-tower");
+  const kai = data.characters.find((character) => character.id === "kai")!;
+  kai.states.push({ from: "vol3", importance: "minor" });
+  const template = structuredClone(data.groups[0]!);
+  data.groups = [
+    {
+      ...template,
+      id: "timed_members",
+      category: "nation",
+      appear_at: "vol1",
+      states: [{ from: "vol1", name: { ja: "領域", en: "Region" }, status: "active" }],
+      belongs_to: [],
+      members: [{ id: "kai" }, { id: "rena" }],
+      relations: [],
+    },
+  ];
+  const dataset = mainCharactersOnly(data);
+  const scale = createTimeScale(data.meta);
+  const time = (id: string) => scale.points.find((point) => point.id === id)!.value;
+  const request: LayoutRequest = {
+    mode: "faction",
+    time: time("vol1"),
+    spoilerGuard: true,
+    lang: "ja",
+    groupBy: "nation",
+    characters: "main",
+  };
+  const regionCount = (at: number, characters: "all" | "main") =>
+    computeLayout(dataset, { ...request, time: at, characters }).layout.regions.find(
+      (region) => region.groupId === "timed_members",
+    )!.count;
+
+  expect(regionCount(time("vol1"), "main")).toBe(2);
+  expect(regionCount(time("vol3"), "main")).toBe(1);
+  expect(regionCount(time("vol3"), "all")).toBe(2);
+});
+
 function groupingDataset(): Dataset {
   const data = structuredClone(crowns);
   data.characters = Array.from({ length: 16 }, (_, index) => {

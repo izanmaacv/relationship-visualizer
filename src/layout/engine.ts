@@ -12,6 +12,7 @@ export interface LayoutRequest extends ViewOptions {
   mode: string;
   time: number;
   spoilerGuard: boolean;
+  characters?: "all" | "main";
 }
 
 export interface LayoutResponse {
