@@ -156,7 +156,7 @@ Keep the authored relation direction: the author is `source`, and the other pers
 | Suppression | Any explicit relation between a group pair suppresses all derived lines for that pair. Do not derive lines between ancestor and descendant groups. |
 | Placement | Assign each person to one home group by direct membership, `primary`, then parent membership. Pack child regions inside parents; explicit bonds affect placement more strongly than derived bonds. |
 | Interaction | Selecting a group shows its summary, counts, members, and relations. Member buttons open network mode and select that person. Group tags hide regions and connected edges. |
-| 3D | Place top-level regions in all three axes; keep nested regions in the parent plane. Show non-overlapping region labels by priority; name only relations touching the selected group, or explicit relations when none is selected. |
+| 3D | Place top-level regions in all three axes; keep nested regions in the parent plane. Prioritize the selected group, then groups nearer the viewer; use member count to break distance ties, and show only non-overlapping region labels. Name only relations touching the selected group, or explicit relations when none is selected. |
 
 The “Derive from people’s relations” toggle is on by default and hides derived lines when off.
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { groupRelationNames, pickLabels, type LabelBox } from "../src/app/labelDeclutter.ts";
+import {
+  groupRelationNames,
+  pickLabels,
+  regionLabelPriority,
+  type LabelBox,
+} from "../src/app/labelDeclutter.ts";
 import type { GroupEdge } from "../src/layout/types.ts";
 
 const bounds = { halfWidth: 50, halfHeight: 40 };
@@ -69,6 +74,44 @@ describe("pickLabels", () => {
     };
     const fixed = [{ x: 0, y: 0, halfWidth: 20, top: 5, bottom: 5 }];
     expect(pickLabels([candidate], bounds, fixed)).toEqual(new Map([["small", 1]]));
+  });
+});
+
+describe("regionLabelPriority", () => {
+  it("prioritizes the selected group over a nearer group", () => {
+    const selected = {
+      ...box("selected", 0),
+      priority: regionLabelPriority({ selected: true, frontDistance: 20, count: 1 }),
+    };
+    const nearer = {
+      ...box("nearer", 0),
+      priority: regionLabelPriority({ selected: false, frontDistance: 2, count: 100 }),
+    };
+    expect(pickLabels([nearer, selected], bounds)).toEqual(new Map([["selected", 0]]));
+  });
+
+  it("prioritizes a nearer group over a group with more members", () => {
+    const nearer = {
+      ...box("nearer", 0),
+      priority: regionLabelPriority({ selected: false, frontDistance: 2, count: 1 }),
+    };
+    const larger = {
+      ...box("larger", 0),
+      priority: regionLabelPriority({ selected: false, frontDistance: 3, count: 100 }),
+    };
+    expect(pickLabels([larger, nearer], bounds)).toEqual(new Map([["nearer", 0]]));
+  });
+
+  it("uses member count to break equal-distance ties", () => {
+    const larger = {
+      ...box("larger", 0),
+      priority: regionLabelPriority({ selected: false, frontDistance: 2, count: 100 }),
+    };
+    const smaller = {
+      ...box("smaller", 0),
+      priority: regionLabelPriority({ selected: false, frontDistance: 2, count: 1 }),
+    };
+    expect(pickLabels([smaller, larger], bounds)).toEqual(new Map([["larger", 0]]));
   });
 });
 

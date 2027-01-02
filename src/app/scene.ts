@@ -34,7 +34,7 @@ import { arcPoints, clearSpot, freeSpot } from "../layout/route.ts";
 import type { Box, LayoutEdge, LayoutNode, LayoutRegion, LayoutResult, Point } from "../layout/types.ts";
 import type { DiagramProps } from "./Diagram.tsx";
 import { hideGroups } from "./groupFilter.ts";
-import { groupRelationNames, pickLabels, type LabelBox } from "./labelDeclutter.ts";
+import { groupRelationNames, pickLabels, regionLabelPriority, type LabelBox } from "./labelDeclutter.ts";
 import { pickRegion } from "./regionPicking.ts";
 import { labelSprite, onPerson, personSprite, type PersonLook } from "./sprites.ts";
 import { clickSlop } from "./gesture.ts";
@@ -507,10 +507,6 @@ export class SpaceScene {
     };
     const scaleAt = (position: Vector3) =>
       Math.min(MAX_ENLARGE, Math.max(1, this.camera.position.distanceTo(position) / pixelsPerUnit));
-    const countRange = this.regionLabels.reduce(
-      (range, { region }) => Math.max(range, region.count + 1),
-      1,
-    );
     const regionAnchors = new Map<string, { title: Vector3; count: Vector3 }[]>();
     const regionBoxes: LabelBox[] = this.regionLabels.flatMap(({ region, title, count }) => {
       const titleHeight = (title.userData as { height: number }).height;
@@ -556,10 +552,11 @@ export class SpaceScene {
           halfWidth: placeholder.halfWidth,
           top: placeholder.top,
           bottom: placeholder.bottom,
-          priority:
-            (region.groupId === this.content?.selectedGroup ? 2 * countRange : 0) +
-            (region.depth === 0 ? countRange : 0) +
-            region.count,
+          priority: regionLabelPriority({
+            selected: region.groupId === this.content?.selectedGroup,
+            frontDistance: this.camera.position.distanceTo(toVector(region)) - region.radius,
+            count: region.count,
+          }),
           alternatives: candidates.slice(1).map(({ box }) =>
             box
               ? {
