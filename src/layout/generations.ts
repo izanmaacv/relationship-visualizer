@@ -301,6 +301,7 @@ export function generationLayout(
   );
   const descents: Descent[] = [];
   const brackets: Bracket[] = [];
+  const siblingBrackets: { key: string; row: number; ends: [LayoutNode, LayoutNode] }[] = [];
   const adjacentSpouses = new Set<string>();
   const skipped = new Set<string>();
   const parentIds = new Map<string, Set<string>>();
@@ -355,8 +356,41 @@ export function generationLayout(
         skipped.add(edge.key);
       } else if (rowOfPerson.get(source.id) === rowOfPerson.get(target.id)) {
         const row = rowOfPerson.get(source.id)!;
-        brackets.push({ key: edge.key, family: `sibling:${row}`, ends: [source, target] });
+        siblingBrackets.push({ key: edge.key, row, ends: [source, target] });
       }
+    }
+  }
+  for (const [row, rowBrackets] of Map.groupBy(siblingBrackets, (bracket) => bracket.row)) {
+    const parents = new Map<string, string>();
+    const find = (id: string): string => {
+      const parent = parents.get(id);
+      if (parent === undefined) {
+        parents.set(id, id);
+        return id;
+      }
+      if (parent === id) return id;
+      const root = find(parent);
+      parents.set(id, root);
+      return root;
+    };
+    for (const { ends } of rowBrackets) {
+      const a = find(ends[0].id);
+      const b = find(ends[1].id);
+      if (a !== b) parents.set(a, b);
+    }
+    const componentKeys = new Map<string, string>();
+    for (const id of parents.keys()) {
+      const root = find(id);
+      const current = componentKeys.get(root);
+      if (current === undefined || id < current) componentKeys.set(root, id);
+    }
+    for (const bracket of rowBrackets) {
+      const componentKey = componentKeys.get(find(bracket.ends[0].id))!;
+      brackets.push({
+        key: bracket.key,
+        family: `sibling:${row}:${componentKey}`,
+        ends: bracket.ends,
+      });
     }
   }
   const spans = spansOf(root, people, rowOfPerson);

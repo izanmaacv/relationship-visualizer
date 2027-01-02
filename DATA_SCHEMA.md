@@ -189,6 +189,8 @@ dataset-xxx/
 | `hostile` | 敵対 | どちらか一方 | `hostile` | 赤い二重線 | — |
 | `same_person` | 実は同一人物 | どちらか一方 | `other` | 点線 | — |
 
+家系図での兄弟線の配置ルールは [LAYOUT_RULES.md](LAYOUT_RULES.md) を参照してください。
+
 3Dでは二重線の代わりに太い線を使います。破線・色・矢印は2Dと同じです。
 
 | 追加の項目 | 内容 |

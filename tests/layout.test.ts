@@ -727,6 +727,71 @@ describe("相関図: 世代順", () => {
     }
   });
 
+  const siblingTree = (people: [string, string][], pairs: [string, string][]) => {
+    const data = structuredClone(crowns);
+    data.characters = people.map(([id, label]) => ({
+      id,
+      appear_at: "vol1",
+      states: [{ from: "vol1", name: { ja: label, en: label }, status: "alive" as const }],
+    }));
+    data.groups = [];
+    data.relations = pairs.map(([source, target], index) => ({
+      id: `sibling-${index}`,
+      type: "sibling" as const,
+      kind: "blood",
+      source,
+      target,
+    }));
+    return layout({ mode: "tree", treeScope: "all", time: 1, characters: "all" }, data).layout;
+  };
+  const siblingBus = (edge: LayoutResult["edges"][number]) => {
+    const path = edge.path!;
+    const index = path.findIndex(
+      (point, at) => at > 0 && point.x !== path[at - 1]!.x && point.y === path[at - 1]!.y,
+    );
+    return { y: path[index]!.y, from: path[index - 1]!.x, to: path[index]!.x };
+  };
+
+  it("同じ段でも無関係な兄弟組は別の横線に分ける", () => {
+    const result = siblingTree(
+      [
+        ["a", "A"],
+        ["b", "C"],
+        ["c", "B"],
+        ["d", "D"],
+      ],
+      [
+        ["a", "c"],
+        ["b", "d"],
+      ],
+    );
+    const siblings = result.edges.filter((edge) => edge.type === "sibling");
+    expect([...result.nodes].sort((a, b) => a.x - b.x).map((node) => node.id)).toEqual(["a", "b", "c", "d"]);
+    expect(siblings).toHaveLength(2);
+    const buses = siblings.map(siblingBus);
+    expect(Math.max(...buses.map(({ from, to }) => Math.min(from, to)))).toBeLessThan(
+      Math.min(...buses.map(({ from, to }) => Math.max(from, to))),
+    );
+    expect(new Set(buses.map(({ y }) => y)).size).toBe(2);
+  });
+
+  it("人物を共有する兄弟組は同じ横線を使う", () => {
+    const result = siblingTree(
+      [
+        ["a", "A"],
+        ["b", "B"],
+        ["c", "C"],
+      ],
+      [
+        ["a", "b"],
+        ["b", "c"],
+      ],
+    );
+    const siblings = result.edges.filter((edge) => edge.type === "sibling");
+    expect(siblings).toHaveLength(2);
+    expect(new Set(siblings.map((edge) => siblingBus(edge).y)).size).toBe(1);
+  });
+
   it("同じ段の左右順を時点間で保つ", () => {
     const rows = generationNumbers(crowns);
     const results = times.map((time) => generations(time).layout);
