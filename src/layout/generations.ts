@@ -284,7 +284,6 @@ export function generationLayout(
     parents.set(lower, [...(parents.get(lower) ?? []), upper]);
   }
   placeVisibleRows(leafBlocks, unitsByBlock, columns, people, rowOfPerson, parents);
-  if (view.treeScope === "all") placeStableX(dataset, people, generations, order.people, view.lang);
   const depths = spatial ? spatialDepths(root, columns) : undefined;
   if (spatial) {
     for (const [id, placement] of blockOfPerson) {
@@ -395,42 +394,6 @@ export function generationLayout(
     frames: framesOf(root, columns, spans, rowOfPerson, routed.rowY, routed.busTop, depths),
     ...(egoEdges.length > 0 ? { egoEdges } : {}),
   };
-}
-
-function placeStableX(
-  dataset: Dataset,
-  nodes: Map<string, LayoutNode>,
-  generations: Map<string, number>,
-  order: Map<string, number>,
-  lang: string,
-): void {
-  const people = dataset.characters
-    .map((person) => {
-      const halfWidth = Math.max(
-        ...person.states.map((state) =>
-          createNode(person.id, state.name ?? { [dataset.meta.default_lang]: person.id }, lang, { x: 0, y: 0 }).box.halfWidth,
-        ),
-      );
-      return {
-        id: person.id,
-        generation: generations.get(person.id) ?? 0,
-        rank: order.get(person.id) ?? Number.MAX_SAFE_INTEGER,
-        halfWidth,
-      };
-    })
-    .sort(
-      (a, b) =>
-        a.generation - b.generation ||
-        a.rank - b.rank ||
-        a.id.localeCompare(b.id),
-    );
-  const width = people.reduce((sum, person) => sum + 2 * person.halfWidth, 0) + UNIT_GAP * Math.max(0, people.length - 1);
-  let x = -width / 2;
-  for (const person of people) {
-    const node = nodes.get(person.id);
-    if (node) node.x = x + person.halfWidth;
-    x += 2 * person.halfWidth + UNIT_GAP;
-  }
 }
 
 function addPathDepths(edges: LayoutResult["edges"], nodes: Map<string, LayoutNode>): void {

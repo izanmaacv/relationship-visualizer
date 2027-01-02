@@ -132,12 +132,12 @@ Keep the authored relation direction: the author is `source`, and the other pers
 **Purpose:** Explore blood relations, marriage, and adoption. 2D only.
 
 1. Choose between “All” and “Selected person's family”; “All” is the default.
-2. “All” shows everyone connected by a visible parent-child, spouse, or non-sworn sibling relation. People with no visible family link are omitted. Visible people listed in `tree.centers` are emphasized as axis people.
+2. “All” shows everyone connected by a visible parent-child, spouse, or non-sworn sibling relation. People with no visible family link are omitted. Visible people listed in `tree.centers` are emphasized as axis people. Rows and left-to-right order use the full-period data, so changing the time or character filter does not reorder people who remain visible.
 3. In “Selected person's family,” center the selected person if visible. Otherwise, use the first visible person in `tree.centers`, then the person with the most parent-child and spouse relations.
 4. “Selected person's family” shows the center person's ancestors and descendants. There is no generation limit; choose “All generations.” The initial view shows two generations in each direction, from grandparents to grandchildren.
 5. Put parents one row above children; spouses and siblings share a row.
 6. “Selected person's family” includes the center person's siblings and spouses of visible blood relatives. “All” also shows collateral relatives such as aunts, uncles, and cousins.
-7. In “Selected person's family,” place spouses next to each other. If a person has multiple spouses, order them by marriage date.
+7. Place spouses next to one another on the same row. For multiple spouses, use marriage order when arranging them.
 8. In “Selected person's family,” order siblings left to right by `birth.order`, then birth year. If neither is available, use ID order.
 9. In “Selected person's family,” place adopted children below adoptive parents and draw a separate line to birth parents. The preferred parent can be changed in settings.
 10. In “Selected person's family,” if a person cannot fit in one place, e.g. because of cousin marriage, show them twice and mark them as the same person.
