@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupDetails } from "../src/app/groupDetails.ts";
+import { mainCharactersOnly } from "../src/data/mainCharacters.ts";
 import { computeLayout } from "../src/layout/engine.ts";
 import { allGroups, hideGroups, NO_GROUP, occupiedFrames, shownPeople, shownRegions, toggleGroup } from "../src/app/groupFilter.ts";
 import { createSnapshot } from "../src/time/snapshot.ts";
@@ -27,6 +28,39 @@ describe("グループのタグ", () => {
     expect(shownPeople(at(5), off)).not.toContain("felix");
     expect(off).toContain("leopold_party");
     expect(toggleGroup(crowns, off, "rhoden").size).toBe(0);
+  });
+
+  it("主要人物のみでも、除外された下位グループをタグ操作に含める", () => {
+    const dataset = structuredClone(crowns);
+    const minor = {
+      ...structuredClone(dataset.characters.find((person) => person.id === "otto")!),
+      id: "filter_minor",
+      importance: "minor" as const,
+    };
+    const template = structuredClone(dataset.groups[0]!);
+    const period = dataset.groups.find((group) => group.belongs_to.length > 0)!.belongs_to[0]!;
+    const parent = {
+      ...structuredClone(template),
+      id: "filter_parent",
+      belongs_to: [],
+      members: [{ id: "ragnar" }],
+      relations: [],
+    };
+    const child = {
+      ...structuredClone(template),
+      id: "filter_child",
+      belongs_to: [{ ...period, id: "filter_parent" }],
+      members: [{ id: minor.id }],
+      relations: [],
+    };
+    dataset.characters.push(minor);
+    dataset.groups.push(parent, child);
+
+    const filtered = mainCharactersOnly(dataset);
+    expect(filtered.groups.some((group) => group.id === child.id)).toBe(false);
+    expect(toggleGroup(dataset, new Set(), parent.id)).toContain(child.id);
+    expect(allGroups(dataset)).toContain(child.id);
+    expect(toggleGroup(filtered, new Set(), parent.id)).not.toContain(child.id);
   });
 
   it("下位グループだけをオンにすると、上位の囲みも残す", () => {

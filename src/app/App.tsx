@@ -566,8 +566,8 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
           lang={lang}
           off={off}
           includeUnassigned={mode === "faction" && view.layout.regions.some((region) => region.unassigned)}
-          onToggle={(id) => setOff(toggleGroup(viewDataset, off, id))}
-          onAll={(on) => setOff(on ? new Set() : allGroups(viewDataset))}
+          onToggle={(id) => setOff(toggleGroup(dataset, off, id))}
+          onAll={(on) => setOff(on ? new Set() : allGroups(dataset))}
         />
       )}
 
