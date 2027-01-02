@@ -68,6 +68,25 @@ describe("haloGroups", () => {
     ).toEqual([["sibling-1", "sibling-2"], ["other-couple"], ["other-kind"]]);
   });
 
+  it("joins parent paths with different starts at a shared rounded child landing", () => {
+    const incoming = (key: string, kind: string, startX: number, endX: number, endY: number): LayoutEdge => ({
+      key,
+      type: "child_of",
+      kind,
+      source: `${key}-child`,
+      target: `${key}-parent`,
+      curve: 0,
+      path: [{ x: startX, y: 10 }, { x: endX, y: endY }],
+    });
+    expect(
+      haloGroups([
+        incoming("parent-a", "biological", 0, 50.1, 20.1),
+        incoming("parent-b", "biological", 30, 50.4, 20.3),
+        incoming("different-kind", "adoptive", 60, 50.1, 20.1),
+      ]).map((group) => group.map(({ key }) => key)),
+    ).toEqual([["parent-a", "parent-b"], ["different-kind"]]);
+  });
+
   it("does not group spouse lines or curved edges for halos", () => {
     const edge = (key: string, type: string, path?: LayoutEdge["path"]): LayoutEdge => ({
       key,

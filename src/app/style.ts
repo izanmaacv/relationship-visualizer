@@ -1,4 +1,4 @@
-import type { GroupEdge, LayoutEdge } from "../layout/types.ts";
+import type { GroupEdge, LayoutEdge, Point } from "../layout/types.ts";
 import type { RelationType } from "../schema/relationTypes.ts";
 import type { Localized, RelationCategory } from "../schema/schema.ts";
 import type { LayoutView } from "./useLayout.ts";
@@ -26,19 +26,41 @@ export function edgeColor(edge: Pick<LayoutEdge, "type" | "kind">, type: Relatio
 }
 
 export function haloGroups(edges: readonly LayoutEdge[]): LayoutEdge[][] {
+  const parents = edges.map((_, index) => index);
+  const find = (index: number): number => {
+    if (parents[index] !== index) parents[index] = find(parents[index]!);
+    return parents[index]!;
+  };
+  const union = (a: number, b: number) => {
+    const roots = [find(a), find(b)];
+    if (roots[0] !== roots[1]) parents[roots[1]!] = roots[0]!;
+  };
+  const starts = new Map<string, number>();
+  const landings = new Map<string, number>();
+  const joinAt = (points: Map<string, number>, index: number, edge: LayoutEdge, point: Point) => {
+    const key = `${edge.kind ?? ""}|${Math.round(point.x)}|${Math.round(point.y)}`;
+    const other = points.get(key);
+    if (other === undefined) points.set(key, index);
+    else union(index, other);
+  };
+  for (const [index, edge] of edges.entries()) {
+    if (!edge.path?.length || edge.type === "spouse") continue;
+    joinAt(starts, index, edge, edge.path[0]!);
+    joinAt(landings, index, edge, edge.path.at(-1)!);
+  }
+
   const groups: LayoutEdge[][] = [];
-  const byFamily = new Map<string, LayoutEdge[]>();
-  for (const edge of edges) {
+  const byRoot = new Map<number, LayoutEdge[]>();
+  for (const [index, edge] of edges.entries()) {
     if (!edge.path?.length || edge.type === "spouse") {
       groups.push([edge]);
       continue;
     }
-    const start = edge.path[0]!;
-    const key = `${edge.kind ?? ""}|${start.x}|${start.y}`;
-    let group = byFamily.get(key);
+    const root = find(index);
+    let group = byRoot.get(root);
     if (!group) {
       group = [];
-      byFamily.set(key, group);
+      byRoot.set(root, group);
       groups.push(group);
     }
     group.push(edge);
