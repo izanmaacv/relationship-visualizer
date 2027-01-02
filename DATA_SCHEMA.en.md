@@ -189,6 +189,8 @@ Write each relation **once**. The app adds the reverse display automatically.
 | `hostile` | Hostile to | Either one | `hostile` | Red double line | — |
 | `same_person` | Actually the same person | Either one | `other` | Dotted | — |
 
+For sibling-edge routing in the family tree, see [LAYOUT_RULES.en.md](LAYOUT_RULES.en.md).
+
 In 3D, double lines become thick lines. Dashes, colors, and arrows are the same as in 2D.
 
 | Additional field | Meaning |

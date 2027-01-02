@@ -47,7 +47,7 @@ When a faction is selected, arrangements are “Generations” (default), “Box
 | Frames | Arrange faction frames as vertical columns side by side. Preserve nesting; people without a frame sit outside the columns. |
 | Lineage edges | Route configured lineage relations like a family tree. Routed paths have no arrowheads; row placement shows direction. |
 | Spouse edges | Adjacent spouses on one row use a short straight path; non-adjacent spouses use a bracket path. |
-| Sibling edges | Same-row siblings without a visible shared parent use a bracket. If a shared parent is visible, omit the sibling edge and use the parent's shared bus. |
+| Sibling edges | Same-row siblings without a visible shared parent use brackets. Pairs that share a person share one horizontal line; unrelated pairs get separate lines. If a shared parent is visible, omit the sibling edge and use the parent's shared bus. |
 | Birth years | Components not connected by lineage or spouse edges are aligned toward the row whose placed members' average birth year is closest. With no birth year, use the top row. |
 | Former membership | When no membership is active, use the latest-ended membership in the selected grouping that passes spoiler-visibility checks. Dead people are gray. |
 | Fallback | If the dataset has no relation type listed in `lineage`, use Boxes. “Faction = None” uses the normal network layout, not Generations. |
