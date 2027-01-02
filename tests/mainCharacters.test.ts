@@ -77,7 +77,7 @@ describe("mainCharactersOnly", () => {
   it("removes a base-state minor who never becomes main", () => {
     const dataset = buildExample("ash-tower");
     const character = dataset.characters.find((person) => person.id === "kai")!;
-    character.states = [{ ...character.states[0]!, from: undefined, importance: "minor" }];
+    character.states = [{ ...character.states[0]!, from: undefined, reveal_at: undefined, importance: "minor" }];
     dataset.characters = [character];
 
     expect(mainCharactersOnly(dataset).characters).toEqual([]);

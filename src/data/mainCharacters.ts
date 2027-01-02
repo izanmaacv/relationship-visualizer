@@ -14,7 +14,10 @@ export function mainCharactersOnly(dataset: Dataset): Dataset {
     (character) =>
       !(
         (character.importance === "minor" ||
-          character.states.some((state) => state.from === undefined && state.importance === "minor")) &&
+          character.states.some(
+            (state) =>
+              state.from === undefined && state.reveal_at === undefined && state.importance === "minor",
+          )) &&
         !character.states.some((state) => state.importance === "main")
       ),
   );
