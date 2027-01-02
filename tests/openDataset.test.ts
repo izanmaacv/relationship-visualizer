@@ -53,6 +53,18 @@ describe("手元の統合JSONを開く", () => {
     expect(failure(broken((d) => d.relations.forEach((r) => (r.target = "だめ")))).issues).toHaveLength(6);
   });
 
+  it("reports the paths of invalid character filter values", () => {
+    const dataset = buildExample("ash-tower");
+    const invalid = {
+      ...dataset,
+      meta: { ...dataset.meta, schema_version: "1.3", layout: { ...dataset.meta.layout, characters: "some" } },
+      characters: [{ ...dataset.characters[0], importance: "secondary" }, ...dataset.characters.slice(1)],
+    };
+
+    const { issues } = failure(JSON.stringify(invalid));
+    expect(issues.map((issue) => issue.split(":")[0])).toEqual(["meta.layout.characters", "characters.0.importance"]);
+  });
+
   it.each<[string, RegExp, (d: Dataset) => void]>([
     ["いない相手との関係", /存在しない人物です: nobody/, (d) => (d.relations[0]!.target = "nobody")],
     ["いない人からの関係", /存在しない人物です: nobody/, (d) => (d.relations[0]!.source = "nobody")],

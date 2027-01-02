@@ -138,6 +138,32 @@ describe("main character filter fields", () => {
     expect(metaSchema.parse(source.meta).layout?.characters).toBe("main");
     expect(buildDataset(source).characters.find((person) => person.id === "kai")?.importance).toBe("minor");
   });
+
+  it("rejects explicit default filter values before format 1.3", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.2";
+      character(s, "kai").importance = "main";
+      s.meta.layout = { characters: "all" };
+    });
+    expect(messages(source, "error")).toEqual([
+      'importance は形式 1.3 以降で使えます。schema_version を "1.3" にしてください',
+      'layout.characters は形式 1.3 以降で使えます。schema_version を "1.3" にしてください',
+    ]);
+  });
+
+  it("round-trips character filter fields through the distributed JSON in format 1.3", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.3";
+      s.meta.layout = { ...s.meta.layout, characters: "main" };
+      character(s, "kai").importance = "minor";
+      character(s, "rena").importance = "main";
+    });
+    const opened = openDataset(JSON.stringify(buildDataset(source)));
+
+    expect(opened.meta.layout?.characters).toBe("main");
+    expect(opened.characters.find((person) => person.id === "kai")?.importance).toBe("minor");
+    expect(opened.characters.find((person) => person.id === "rena")?.importance).toBe("main");
+  });
 });
 
 describe("エラー", () => {
