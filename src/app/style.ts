@@ -14,12 +14,37 @@ const dashes: Record<Line, string | undefined> = {
   double: undefined,
 };
 
-export const parentKinds: Record<string, { label: Localized; dash?: string }> = {
-  biological: { label: { ja: "実の親子", en: "Biological" } },
-  adoptive: { label: { ja: "養子", en: "Adoptive" }, dash: "8 5" },
-  foster: { label: { ja: "育ての親子", en: "Foster" }, dash: "2 5" },
-  step: { label: { ja: "義理の親子", en: "Step" }, dash: "10 4 2 4" },
+export const parentKinds: Record<string, { label: Localized; color: string; dash?: string }> = {
+  biological: { label: { ja: "実の親子", en: "Biological" }, color: "#0f766e" },
+  adoptive: { label: { ja: "養子", en: "Adoptive" }, color: "#7c3aed", dash: "8 5" },
+  foster: { label: { ja: "育ての親子", en: "Foster" }, color: "#ea580c", dash: "2 5" },
+  step: { label: { ja: "義理の親子", en: "Step" }, color: "#64748b", dash: "10 4 2 4" },
 };
+
+export function edgeColor(edge: Pick<LayoutEdge, "type" | "kind">, type: RelationType): string {
+  return edge.type === "child_of" && edge.kind ? (parentKinds[edge.kind]?.color ?? type.color) : type.color;
+}
+
+export function haloGroups(edges: readonly LayoutEdge[]): LayoutEdge[][] {
+  const groups: LayoutEdge[][] = [];
+  const byFamily = new Map<string, LayoutEdge[]>();
+  for (const edge of edges) {
+    if (!edge.path?.length || edge.type === "spouse") {
+      groups.push([edge]);
+      continue;
+    }
+    const start = edge.path[0]!;
+    const key = `${edge.kind ?? ""}|${start.x}|${start.y}`;
+    let group = byFamily.get(key);
+    if (!group) {
+      group = [];
+      byFamily.set(key, group);
+      groups.push(group);
+    }
+    group.push(edge);
+  }
+  return groups;
+}
 
 export const categories: Record<RelationCategory, { label: Localized; color: string }> = {
   kinship: { label: { ja: "血縁・養子", en: "Family" }, color: "#0f766e" },

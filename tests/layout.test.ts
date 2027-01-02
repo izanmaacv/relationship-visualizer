@@ -1087,6 +1087,30 @@ describe("家系図", () => {
     for (const { x } of below) expect(Math.abs(x - emperor.x)).toBeLessThanOrEqual(emperor.box.halfWidth);
   });
 
+  it("3種類の親セットから来る線は子の丸に12pxずつ離れて到着する", () => {
+    const data = structuredClone(crowns);
+    data.characters = data.characters.filter((person) => ["ragnar", "sigrid", "otto", "felix"].includes(person.id));
+    data.groups = [];
+    data.relations = [
+      { id: "parent:bio", type: "child_of", kind: "biological", source: "felix", target: "ragnar" },
+      { id: "parent:adoptive", type: "child_of", kind: "adoptive", source: "felix", target: "sigrid" },
+      { id: "parent:foster", type: "child_of", kind: "foster", source: "felix", target: "otto" },
+    ];
+    const { layout: result } = layout({ mode: "network", time: times.at(-1)!, arrangement: "generations" }, data);
+    const child = at(result, "felix");
+    const landings = result.edges
+      .filter((edge) => edge.type === "child_of" && edge.source === "felix")
+      .map((edge) => edge.path!.at(-1)!);
+    const offsets = landings.map((point) => point.x - child.x).sort((a, b) => a - b);
+    expect(landings).toHaveLength(3);
+    expect(offsets[0]).toBeCloseTo(-12);
+    expect(offsets[1]).toBeCloseTo(0);
+    expect(offsets[2]).toBeCloseTo(12);
+    expect(offsets[1]! - offsets[0]!).toBeGreaterThanOrEqual(10);
+    expect(offsets[2]! - offsets[1]!).toBeGreaterThanOrEqual(10);
+    for (const point of landings) expect(Math.hypot(point.x - child.x, point.y - child.y)).toBeCloseTo(NODE_RADIUS);
+  });
+
   it("養子は養親の下に置き、実の親とも線で結ぶ", () => {
     const { layout: result } = layout({ mode: "tree", time: 5, focus: "otto", generations: "all" });
     const lukas = result.edges.filter((e) => e.source === "lukas").map((e) => `${e.kind}:${e.target}`);

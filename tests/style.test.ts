@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { arrowEnd } from "../src/app/style.ts";
+import { arrowEnd, edgeColor, haloGroups, parentKinds } from "../src/app/style.ts";
+import type { LayoutEdge } from "../src/layout/types.ts";
 import { coreRelationTypes } from "../src/schema/relationTypes.ts";
 
 describe("arrowEnd", () => {
@@ -23,5 +24,64 @@ describe("arrowEnd", () => {
   it("succeedsの表示名は継承で、相手側の呼び名は後継者", () => {
     expect(coreRelationTypes.succeeds?.label).toEqual({ ja: "継承", en: "Succession" });
     expect(coreRelationTypes.succeeds?.inverseLabel).toEqual({ ja: "後継者", en: "Successor" });
+  });
+});
+
+describe("edgeColor", () => {
+  it("uses parent-kind colors and falls back to the relation type color", () => {
+    const child = coreRelationTypes.child_of!;
+    expect(edgeColor({ type: "child_of", kind: "biological" }, child)).toBe("#0f766e");
+    expect(edgeColor({ type: "child_of", kind: "adoptive" }, child)).toBe("#7c3aed");
+    expect(edgeColor({ type: "child_of", kind: "foster" }, child)).toBe("#ea580c");
+    expect(edgeColor({ type: "child_of", kind: "step" }, child)).toBe("#64748b");
+    expect(edgeColor({ type: "child_of", kind: "unknown" }, child)).toBe(child.color);
+    expect(edgeColor({ type: "spouse", kind: "foster" }, coreRelationTypes.spouse!)).toBe(
+      coreRelationTypes.spouse!.color,
+    );
+    expect(Object.fromEntries(Object.entries(parentKinds).map(([kind, style]) => [kind, style.dash]))).toEqual({
+      biological: undefined,
+      adoptive: "8 5",
+      foster: "2 5",
+      step: "10 4 2 4",
+    });
+  });
+});
+
+describe("haloGroups", () => {
+  it("groups sibling paths by parent start and kind", () => {
+    const edge = (key: string, kind: string, x: number): LayoutEdge => ({
+      key,
+      type: "child_of",
+      kind,
+      source: `${key}-child`,
+      target: `${key}-parent`,
+      curve: 0,
+      path: [{ x, y: 10 }, { x, y: 20 }],
+    });
+    expect(
+      haloGroups([
+        edge("sibling-1", "biological", 0),
+        edge("sibling-2", "biological", 0),
+        edge("other-couple", "biological", 100),
+        edge("other-kind", "adoptive", 0),
+      ]).map((group) => group.map(({ key }) => key)),
+    ).toEqual([["sibling-1", "sibling-2"], ["other-couple"], ["other-kind"]]);
+  });
+
+  it("does not group spouse lines or curved edges for halos", () => {
+    const edge = (key: string, type: string, path?: LayoutEdge["path"]): LayoutEdge => ({
+      key,
+      type,
+      source: `${key}-source`,
+      target: `${key}-target`,
+      curve: 0,
+      ...(path ? { path } : {}),
+    });
+    const spousePath = [{ x: 0, y: 0 }, { x: 10, y: 10 }];
+    expect(
+      haloGroups([edge("spouse", "spouse", spousePath), edge("curve", "friend")]).map((g) =>
+        g.map((e) => e.key),
+      ),
+    ).toEqual([["spouse"], ["curve"]]);
   });
 });

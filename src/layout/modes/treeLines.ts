@@ -88,8 +88,10 @@ const TRACK_STEP = 12;
 /** 一番下の横線から人物の丸まで。関係名を1つ置ける高さ */
 const DROP = 24;
 const NAME_GAP = 12;
-const SLOT_STEP = 8;
-const SLOT_REACH = 14;
+const CHILD_SLOT_STEP = 12;
+const CHILD_SLOT_REACH = 15;
+const TRUNK_STEP = 10;
+const LANE_BLOCK_GAP = 8;
 const LANE_GAP = 6;
 const PERSON_GAP = 6;
 const OVERLAP_COST = 1000;
@@ -213,8 +215,8 @@ function bundle(rows: Map<number, LayoutNode[]>, descents: Descent[], brackets: 
 
 const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
-function spread(count: number, reach: number): number[] {
-  const step = count > 1 ? Math.min(SLOT_STEP, (2 * reach) / (count - 1)) : 0;
+function spread(count: number, reach: number, preferredStep: number): number[] {
+  const step = count > 1 ? Math.min(preferredStep, (2 * reach) / (count - 1)) : 0;
   return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
 }
 
@@ -232,7 +234,7 @@ function childSlots(bundles: Bundle[]): Map<Bundle, Map<LayoutNode, Lane>> {
   }
   for (const [node, list] of arriving) {
     list.sort((a, b) => a.from - b.from);
-    const offsets = spread(list.length, SLOT_REACH);
+    const offsets = spread(list.length, CHILD_SLOT_REACH, CHILD_SLOT_STEP);
     list.forEach((item, i) => slots.get(item.bundle)!.set(node, { x: node.x + offsets[i]! }));
   }
   return slots;
@@ -254,8 +256,8 @@ function startTrunks(
   for (const list of leaving.values()) {
     list.sort((a, b) => a.to - b.to);
     const { room: usual, maxRoom } = list[0]!.start;
-    const room = Math.max(usual, Math.min(maxRoom, (list.length * SLOT_STEP) / 2));
-    const offsets = spread(list.length, room);
+    const room = Math.min(maxRoom, Math.max(usual, (list.length * TRUNK_STEP) / 2));
+    const offsets = spread(list.length, room, TRUNK_STEP);
     list.forEach(({ bundle: b, start }, i) => trunks.get(b)!.push({ start, room, x: start.x + offsets[i]! }));
   }
   return trunks;
@@ -266,7 +268,7 @@ function freeColumn(trunk: Trunk, row: number, rows: Map<number, LayoutNode[]>, 
   const people = [...rows].filter(([r]) => r > trunk.start.row && r < row).flatMap(([, nodes]) => nodes);
   const blocked = [
     ...people.map((n) => [n.x - n.box.halfWidth - PERSON_GAP, n.x + n.box.halfWidth + PERSON_GAP] as const),
-    ...taken.map(({ x }) => [x - SLOT_STEP, x + SLOT_STEP] as const),
+    ...taken.map(({ x }) => [x - LANE_BLOCK_GAP, x + LANE_BLOCK_GAP] as const),
   ];
   return [trunk.x, ...blocked.flat()]
     .filter((x) => !blocked.some(([from, to]) => x > from && x < to))

@@ -37,6 +37,7 @@ import { hideGroups } from "./groupFilter.ts";
 import { groupRelationNames, pickLabels, regionLabelPriority, type LabelBox } from "./labelDeclutter.ts";
 import { pickRegion } from "./regionPicking.ts";
 import { labelSprite, onPerson, personSprite, type PersonLook } from "./sprites.ts";
+import { edgeColor } from "./style.ts";
 import { clickSlop } from "./gesture.ts";
 import {
   ANIMATION_MS,
@@ -798,7 +799,7 @@ export class SpaceScene {
         : arcPoints(byKey.get(edge.source)!, byKey.get(edge.target)!, edge.curve, this.ego && highlighted ? 0 : undefined);
       strokes.push({
         points,
-        color: type.color,
+        color: edgeColor(edge, type),
         width: (highlighted ? 3 : 1.8) + (type.line === "double" ? 2 : 0),
         dash: dashFor(type.line, edge.type, edge.kind),
         opacity: active !== undefined && !highlighted ? DIMMED : 1,
@@ -806,7 +807,7 @@ export class SpaceScene {
       });
       drawnEdges.push({ edge, points });
       if (highlighted) {
-        const label = labelSprite(localize(edgeLabel(edge, type), lang), type.color, 12);
+        const label = labelSprite(localize(edgeLabel(edge, type), lang), edgeColor(edge, type), 12);
         label.position.copy(toVector(path ? pathMidpoint(points) : points[Math.floor(points.length / 2)]!));
         this.lines.add(label);
       }
@@ -831,7 +832,7 @@ export class SpaceScene {
         this.edgeLabelCandidates.push({
           key: edge.key,
           text,
-          color: type.color,
+          color: edgeColor(edge, type),
           start: route[0]!,
           end: route.at(-1)!,
           box: { halfWidth: textWidth(text, 12) / 2 + 10, top: 12, bottom: 12 },
