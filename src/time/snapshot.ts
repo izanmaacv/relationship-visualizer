@@ -161,7 +161,7 @@ export function createSnapshot(dataset: Dataset, options: SnapshotOptions): Snap
       resolvedGroups
         .filter(
           ({ group }) =>
-            group.members.length === 0 || group.members.some((member) => importanceById.get(member.id) !== "minor"),
+            group.members.some((member) => importanceById.get(member.id) !== "minor"),
         )
         .map(({ group }) => group.id),
     );

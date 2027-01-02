@@ -109,7 +109,7 @@ describe("時点ごとの主要人物フィルター", () => {
     expect(at("vol3", "all").relations.some((relation) => relation.id === "importance_friend")).toBe(true);
   });
 
-  it("hides all-minor groups, keeps their ancestors for kept children, and retains late-member and empty groups", () => {
+  it("hides all-minor and empty groups, but keeps ancestors for kept children and groups with late main members", () => {
     const data = buildExample("ash-tower");
     const kai = data.characters.find((character) => character.id === "kai")!;
     kai.states.push({ from: "vol3", importance: "minor" });
@@ -151,11 +151,46 @@ describe("時点ごとの主要人物フィルター", () => {
 
     expect(first.groups.map((group) => group.id)).toContain("only_kai");
     expect(first.groups.find((group) => group.id === "late_group")?.members).toEqual([]);
-    expect(first.groups.map((group) => group.id)).toContain("empty_group");
+    expect(first.groups.map((group) => group.id)).not.toContain("empty_group");
     expect(later.groups.map((group) => group.id)).not.toContain("only_kai");
-    expect(later.groups.map((group) => group.id)).toEqual(["parent", "child", "late_group", "empty_group"]);
+    expect(later.groups.map((group) => group.id)).toEqual(["parent", "child", "late_group"]);
     expect(later.groups.find((group) => group.id === "child")?.parents).toEqual(["parent"]);
     expect(all.groups.map((group) => group.id)).toContain("only_kai");
+    expect(all.groups.map((group) => group.id)).toContain("empty_group");
+  });
+
+  it("hides a memberless parent after its only kept child becomes minor", () => {
+    const data = buildExample("ash-tower");
+    const permanentMinor = data.characters.find((character) => character.id === "ira")!;
+    permanentMinor.importance = "minor";
+    const kai = data.characters.find((character) => character.id === "kai")!;
+    kai.states.push({ from: "vol3", importance: "minor" });
+    const template = structuredClone(data.groups[0]!);
+    const group = (
+      id: string,
+      members: Dataset["groups"][number]["members"],
+      belongs_to: Dataset["groups"][number]["belongs_to"] = [],
+    ): Dataset["groups"][number] => ({
+      ...structuredClone(template),
+      id,
+      category: "nation",
+      appear_at: "vol1",
+      states: [{ from: "vol1", name: { ja: id, en: id }, status: "active" }],
+      belongs_to,
+      members,
+      relations: [],
+    });
+    data.groups = [
+      group("parent", [{ id: "ira" }]),
+      group("child", [{ id: "kai" }], [{ id: "parent", from: "vol1" }]),
+    ];
+    const reduced = mainCharactersOnly(data);
+    const at = (point: string) =>
+      createSnapshot(reduced, { time: timeAt(data, point), spoilerGuard: true, characters: "main" });
+
+    expect(reduced.groups.find((group) => group.id === "parent")?.members).toEqual([]);
+    expect(at("vol1").groups.map((group) => group.id)).toEqual(["parent", "child"]);
+    expect(at("vol3").groups.map((group) => group.id)).toEqual([]);
   });
 
   it("keeps a top-level minor who becomes main later and applies the state value", () => {
