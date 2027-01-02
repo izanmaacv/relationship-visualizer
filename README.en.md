@@ -78,7 +78,8 @@ The app version, `APP_VERSION` (semver), and data format version, `FORMAT_VERSIO
 
 | Tool | Supported data formats |
 |---|---|
-| `1.6.0 and later` | `0.1` (legacy), `1.0`, `1.1`, `1.2` |
+| `1.7.0 and later` | `0.1` (legacy), `1.0`, `1.1`, `1.2`, `1.3` |
+| `1.6.0` | `0.1` (legacy), `1.0`, `1.1`, `1.2` |
 | `1.5.0` | `0.1` (legacy), `1.0`, `1.1`, `1.2` |
 | `1.4.0` | `0.1` (legacy), `1.0`, `1.1` |
 | `1.3.0` | `0.1` (legacy), `1.0`, `1.1` |

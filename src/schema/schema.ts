@@ -48,6 +48,7 @@ const relation = z.strictObject({
 export const characterSchema = z.strictObject({
   id,
   appear_at: time,
+  importance: z.enum(["main", "minor"]).optional(),
   birth: z
     .strictObject({ at: time.optional(), order: z.number().optional(), reveal_at: time.optional() })
     .optional(),
@@ -114,6 +115,7 @@ export const arrangement = z.enum(["boxes", "radial", "generations"]);
 export const directionBy = z.enum([...groupBy.options, "none"]);
 
 const layout = z.strictObject({
+  characters: z.enum(["all", "main"]).optional(),
   network: z
     .strictObject({
       relation_strength: z.record(z.string(), strength).optional(),

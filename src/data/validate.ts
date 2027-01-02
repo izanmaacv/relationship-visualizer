@@ -76,6 +76,15 @@ export function validateDataset({ meta, characters, groups }: SourceDataset): Is
     }
   }
 
+  const [schemaMajor, schemaMinor] = meta.schema_version.split(".").map(Number) as [number, number];
+  const supportsCharacterFilter = schemaMajor > 1 || (schemaMajor === 1 && schemaMinor >= 3);
+  if (!supportsCharacterFilter && characters.some((character) => character.importance !== undefined)) {
+    error("characters.importance", 'importance は形式 1.3 以降で使えます。schema_version を "1.3" にしてください');
+  }
+  if (!supportsCharacterFilter && meta.layout?.characters !== undefined) {
+    error("meta.layout.characters", 'layout.characters は形式 1.3 以降で使えます。schema_version を "1.3" にしてください');
+  }
+
   const scale = createTimeScale(meta);
   const types = relationTypesFor(meta);
   const ranks = new Set((meta.ranks ?? []).map((r) => r.id));

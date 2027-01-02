@@ -115,6 +115,31 @@ describe("time-based grouping settings", () => {
   });
 });
 
+describe("main character filter fields", () => {
+  it("rejects importance and layout.characters before format 1.3", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.2";
+      character(s, "kai").importance = "minor";
+      s.meta.layout = { characters: "main" };
+    });
+    expect(messages(source, "error")).toEqual([
+      'importance は形式 1.3 以降で使えます。schema_version を "1.3" にしてください',
+      'layout.characters は形式 1.3 以降で使えます。schema_version を "1.3" にしてください',
+    ]);
+  });
+
+  it("accepts both fields in format 1.3 and retains importance in the built dataset", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.3";
+      character(s, "kai").importance = "minor";
+      s.meta.layout = { characters: "main" };
+    });
+    expect(messages(source, "error")).toEqual([]);
+    expect(metaSchema.parse(source.meta).layout?.characters).toBe("main");
+    expect(buildDataset(source).characters.find((person) => person.id === "kai")?.importance).toBe("minor");
+  });
+});
+
 describe("エラー", () => {
   it.each<[string, RegExp, (s: SourceDataset) => void]>([
     ["存在しない人物", /存在しない人物/, (s) => (character(s, "kai").relations[0]!.target = "nobody")],
