@@ -109,6 +109,60 @@ function groupingDataset(): Dataset {
   return data;
 }
 
+describe("main character filter and family layouts", () => {
+  function familyWithMinorParent() {
+    const data = groupingDataset();
+    data.characters = data.characters.slice(0, 7);
+    data.characters[4]!.importance = "minor";
+    data.relations = ([
+      ["p0", "p4"],
+      ["p1", "p4"],
+      ["p6", "p4"],
+      ["p2", "p0"],
+      ["p3", "p5"],
+    ] as const).map(([source, target]) => ({
+      id: `${source}:${target}`,
+      type: "child_of",
+      kind: "biological",
+      source,
+      target,
+    }));
+    return data;
+  }
+
+  it("recalculates generation rows after removing a minor parent", () => {
+    const data = familyWithMinorParent();
+    const request = { mode: "network", arrangement: "generations", directionBy: "nation" } as const;
+    const before = layout(request, data).layout;
+    const after = layout(request, mainCharactersOnly(data)).layout;
+
+    expect(at(before, "p0").y).toBeGreaterThan(at(before, "p5").y);
+    expect(at(after, "p0").y).toBe(at(after, "p5").y);
+    expect(at(after, "p2").y).toBeGreaterThan(at(after, "p0").y);
+    expect(after.nodes.map(({ id }) => id)).not.toContain("p4");
+  });
+
+  it("chooses a new tree center when the requested center is minor", () => {
+    const data = familyWithMinorParent();
+    expect(layout({ mode: "tree" }, data).layout.focus).toBe("p4");
+
+    const { layout: result } = layout({ mode: "tree", focus: "p4" }, mainCharactersOnly(data));
+
+    expect(result.focus).toBe("p0");
+    expect(result.nodes.map(({ id }) => id).sort()).toEqual(["p0", "p2"]);
+  });
+
+  it("does not derive a sibling relation between main people through a minor parent", () => {
+    const data = familyWithMinorParent();
+    const siblings = (dataset: Dataset) => layout({ mode: "tree" }, dataset).snapshot.relations.filter((relation) =>
+      relation.type === "sibling" && relation.derived && relation.source === "p0" && relation.target === "p1",
+    );
+
+    expect(siblings(data)).toHaveLength(1);
+    expect(siblings(mainCharactersOnly(data))).toEqual([]);
+  });
+});
+
 function factionMemberDataset(): Dataset {
   const data = groupingDataset();
   const template = structuredClone(data.groups[0]!);
@@ -1084,6 +1138,36 @@ describe("家系図", () => {
 });
 
 describe("勢力図", () => {
+  it("recalculates nested region sizes and derived inter-group edges for main people", () => {
+    const data = derivedGroupsDataset();
+    data.characters[1]!.importance = "minor";
+    data.characters[3]!.importance = "minor";
+    data.groups.find((group) => group.id === "house_a")!.members.push({ id: "p6" });
+    const request = { mode: "faction", groupBy: "nation" } as const;
+    const before = layout(request, data).layout;
+    const after = layout(request, mainCharactersOnly(data)).layout;
+    const region = (result: LayoutResult, id: string) => result.regions.find((item) => item.groupId === id)!;
+    const between = (result: LayoutResult) => result.groupEdges
+      .filter((edge) => edge.source === "group_a" && edge.target === "group_b")
+      .map((edge) => edge.derived);
+
+    expect(region(before, "group_a")).toMatchObject({ own: 1, count: 3 });
+    expect(region(after, "group_a")).toMatchObject({ own: 1, count: 2 });
+    expect(region(after, "house_a")).toMatchObject({ own: 1, count: 1 });
+    expect(region(after, "group_a").radius).toBeLessThan(region(before, "group_a").radius);
+    expect(region(after, "house_a").radius).toBeLessThan(region(before, "house_a").radius);
+    expect(between(before)).toEqual(expect.arrayContaining([
+      { kind: "hostility", count: 2 },
+      { kind: "cooperation", count: 1 },
+      { kind: "family", count: 1 },
+    ]));
+    expect(between(after)).toHaveLength(2);
+    expect(between(after)).toEqual(expect.arrayContaining([
+      { kind: "hostility", count: 1 },
+      { kind: "family", count: 1 },
+    ]));
+  });
+
   it("人物ノードを作らず、各グループと未所属の人数を領域にまとめる", () => {
     const { layout: result } = layout({ mode: "faction" }, factionMemberDataset());
     const byId = new Map(result.regions.map((region) => [region.groupId, region]));
