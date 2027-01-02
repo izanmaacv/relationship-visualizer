@@ -11,9 +11,12 @@ import {
   arrowEnd,
   badgeColors,
   dashFor,
+  edgeColor,
   edgeLabel,
   groupEdgeStyle,
   groupRelations,
+  haloGroups,
+  parentKinds,
 } from "./style.ts";
 import type { LayoutView } from "./useLayout.ts";
 
@@ -162,7 +165,13 @@ const Drawing = memo(function Drawing({
   return (
     <>
       <defs>
-        {[...new Set([...Object.values(types).map((t) => t.color), groupRelations.subject_of!.color])].map((color) => (
+        {[
+          ...new Set([
+            ...Object.values(types).map((t) => t.color),
+            ...Object.values(parentKinds).map((kind) => kind.color),
+            groupRelations.subject_of!.color,
+          ]),
+        ].map((color) => (
           <marker
             key={color}
             id={`arrow-${color.slice(1)}`}
@@ -224,29 +233,54 @@ const Drawing = memo(function Drawing({
         showDerived={showDerived ?? true}
       />
 
-      {edges.map((edge) => {
-        const [source, target] = [byKey.get(edge.source)!, byKey.get(edge.target)!];
-        const type = types[edge.type]!;
-        const line = edge.path ? polyline(edge.path) : curve(source, target, edge.curve);
-        const highlighted = active !== undefined && touches(edge);
-        return (
-          <g key={edge.key} opacity={dims && !highlighted ? 0.12 : edge.path ? progress : 1}>
-            <Line
-              d={line.d}
-              color={type.color}
-              width={highlighted ? 3 : 1.8}
-              dash={dashFor(type.line, edge.type, edge.kind)}
-              double={type.line === "double"}
-              arrow={edge.path ? undefined : arrowEnd(type)}
-            />
-            {highlighted && !edge.path && (
-              <text className="edge-label" x={line.middle.x} y={line.middle.y} fill={type.color}>
-                {localize(edgeLabel(edge, type), lang)}
-              </text>
-            )}
-          </g>
-        );
-      })}
+      {haloGroups(edges).map((group) => (
+        <g key={group.map((edge) => edge.key).join("|")}>
+          {group
+            .filter((edge) => edge.path && edge.type !== "spouse")
+            .map((edge) => {
+              const type = types[edge.type]!;
+              const highlighted = active !== undefined && touches(edge);
+              const width = highlighted ? 3 : 1.8;
+              const lineWidth = type.line === "double" ? width + 2.4 : width;
+              return (
+                <path
+                  key={`halo-${edge.key}`}
+                  d={polyline(edge.path!).d}
+                  fill="none"
+                  stroke="#f8fafc"
+                  strokeWidth={lineWidth + 4}
+                  strokeLinecap="butt"
+                  strokeLinejoin="miter"
+                  opacity={dims && !highlighted ? 0.12 : progress}
+                />
+              );
+            })}
+          {group.map((edge) => {
+            const [source, target] = [byKey.get(edge.source)!, byKey.get(edge.target)!];
+            const type = types[edge.type]!;
+            const color = edgeColor(edge, type);
+            const line = edge.path ? polyline(edge.path) : curve(source, target, edge.curve);
+            const highlighted = active !== undefined && touches(edge);
+            return (
+              <g key={edge.key} opacity={dims && !highlighted ? 0.12 : edge.path ? progress : 1}>
+                <Line
+                  d={line.d}
+                  color={color}
+                  width={highlighted ? 3 : 1.8}
+                  dash={dashFor(type.line, edge.type, edge.kind)}
+                  double={type.line === "double"}
+                  arrow={edge.path ? undefined : arrowEnd(type)}
+                />
+                {highlighted && !edge.path && (
+                  <text className="edge-label" x={line.middle.x} y={line.middle.y} fill={color}>
+                    {localize(edgeLabel(edge, type), lang)}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      ))}
 
       {layout.regions.map((r) => {
         const group = groups.get(r.groupId);

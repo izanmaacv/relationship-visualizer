@@ -18,7 +18,7 @@ import { allGroups, hideGroups, NO_GROUP, shownPeople, toggleGroup } from "./gro
 import { groupDetails } from "./groupDetails.ts";
 import { personDetails } from "./personDetails.ts";
 import { PersonPanel } from "./PersonPanel.tsx";
-import { dashFor, derivedGroupRelations, groupRelations, parentKinds } from "./style.ts";
+import { dashFor, derivedGroupRelations, edgeColor, groupRelations, parentKinds } from "./style.ts";
 import { useLayout, type LayoutView } from "./useLayout.ts";
 
 const Space = lazy(() => import("./Space.tsx"));
@@ -768,7 +768,7 @@ function Legend({ view, types }: { view: LayoutView; types: ReturnType<typeof re
                   x2="30"
                   y1={y}
                   y2={y}
-                  stroke={style.color}
+                  stroke={edgeColor({ type, kind }, style)}
                   strokeWidth={double ? (dimensions === 3 ? 4 : 1.5) : 2.5}
                   strokeDasharray={dashFor(style.line, type, kind)}
                 />

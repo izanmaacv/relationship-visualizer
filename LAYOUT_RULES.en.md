@@ -143,6 +143,7 @@ Keep the authored relation direction: the author is `source`, and the other pers
 10. In “Selected person's family,” if a person cannot fit in one place, e.g. because of cousin marriage, show them twice and mark them as the same person.
 11. In “All,” selecting a person highlights them and shows details without changing the layout. In “Selected person's family,” selecting a person centers and rearranges the tree.
 12. Separate parent lines with different kinds or parent sets to reduce overlap. Branch siblings with the same kind and parent set from one shared line. Order rows to reduce crossings and add space where many lines pass. Route parent-child edges spanning multiple rows around people and names.
+13. Parent-kind colors are consistent across network, family-tree, and 3D views: biological `#0f766e`, adoptive `#7c3aed`, foster `#ea580c`, and step `#64748b`. In the family tree, spread child-side attachment points by up to 12 px and parent-side starts by up to 10 px. Leave a background-colored gap where lines from different parent groups cross, but not between branches within one group.
 
 - Use a foster parent as the generation reference only when neither adoptive nor birth parents are visible. Otherwise, show the foster parent beside the child with an edge.
 - When a foster or step-parent is centered, place their child one row below.

@@ -4,7 +4,7 @@ import { createEdgeLabeler, type LabelLine } from "../layout/edgeLabels.ts";
 import { curvePoints } from "../layout/route.ts";
 import type { LayoutResult } from "../layout/types.ts";
 import type { RelationType } from "../schema/relationTypes.ts";
-import { edgeLabel } from "./style.ts";
+import { edgeColor, edgeLabel } from "./style.ts";
 import type { LayoutView } from "./useLayout.ts";
 
 const FRAME_TITLE_SIZE = 14;
@@ -30,7 +30,7 @@ interface Props {
 /** 空きのある線の上に出す関係名。 */
 export const EdgeLabels = memo(function EdgeLabels({ view, layout, types, fontSize }: Props) {
   const place = useMemo(() => labelerFor(view, layout, types), [view, layout, types]);
-  const colors = new Map(layout.edges.map((e) => [e.key, types[e.type]!.color]));
+  const colors = new Map(layout.edges.map((e) => [e.key, edgeColor(e, types[e.type]!)]));
   if (fontSize > MAX_SIZE) return null;
   return place(fontSize).map(({ key, text, x, y }) => (
     <text key={key} className="edge-label" x={x} y={y} fill={colors.get(key)} style={{ fontSize, strokeWidth: fontSize / 3 }}>

@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.10.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.10.0`、対応する `FORMAT_VERSION` は `1.5` です。親子関係の種類ごとに線の色を分け、家系図の接続位置と交差の見やすさを改善しました。
+- **English:** App `APP_VERSION` is `1.10.0`; supported `FORMAT_VERSION` is `1.5`. Parent-kind colors distinguish parent-child relations, and family-tree attachment points and crossing gaps are clearer.
+
 ## 1.9.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.9.0`、対応する `FORMAT_VERSION` は `1.5` です。家系図に全員表示と選択人物の家系表示を追加し、作品ごとに複数の中心候補を設定できます。
