@@ -367,7 +367,7 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     if (selected && !viewDataset.characters.some((character) => character.id === selected)) {
       setSelected(undefined);
     }
-    if (selectedGroup && !viewDataset.groups.some((group) => group.id === selectedGroup)) {
+    if (selectedGroup && selectedGroup !== NO_GROUP && !viewDataset.groups.some((group) => group.id === selectedGroup)) {
       setSelectedGroup(undefined);
     }
   }, [selected, selectedGroup, viewDataset]);
