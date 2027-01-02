@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { fit } from "../src/app/Diagram.tsx";
 import { arrowEnd, edgeColor, haloGroups, parentKinds } from "../src/app/style.ts";
-import type { LayoutEdge } from "../src/layout/types.ts";
+import type { LayoutEdge, LayoutResult } from "../src/layout/types.ts";
 import { coreRelationTypes } from "../src/schema/relationTypes.ts";
 
 describe("arrowEnd", () => {
@@ -102,5 +103,35 @@ describe("haloGroups", () => {
         g.map((e) => e.key),
       ),
     ).toEqual([["spouse"], ["curve"]]);
+  });
+});
+
+describe("fit", () => {
+  it("includes routed edge points in the initial view bounds", () => {
+    const layout: LayoutResult = {
+      nodes: [
+        {
+          key: "child",
+          id: "child",
+          x: 0,
+          y: 0,
+          lines: ["Child"],
+          box: { halfWidth: 10, top: 10, bottom: 10 },
+        },
+      ],
+      edges: [
+        {
+          key: "parent-child",
+          type: "child_of",
+          source: "child",
+          target: "parent",
+          curve: 0,
+          path: [{ x: 0, y: -100 }, { x: 20, y: -50 }],
+        },
+      ],
+      regions: [],
+      groupEdges: [],
+    };
+    expect(fit(layout).y).toBeLessThan(-100);
   });
 });

@@ -2,8 +2,8 @@
 
 ## 1.10.1
 
-- **日本語:** アプリ `APP_VERSION` は `1.10.1`、対応する `FORMAT_VERSION` は `1.5` です。人物を共有しない兄弟関係は個別の横線で結びます。
-- **English:** App `APP_VERSION` is `1.10.1`; supported `FORMAT_VERSION` is `1.5`. Unrelated sibling brackets use separate horizontal lines.
+- **日本語:** アプリ `APP_VERSION` は `1.10.1`、対応する `FORMAT_VERSION` は `1.5` です。人物を共有しない兄弟関係は個別の横線で結び、2Dの初期表示範囲には経路線も含めます。
+- **English:** App `APP_VERSION` is `1.10.1`; supported `FORMAT_VERSION` is `1.5`. Unrelated sibling brackets use separate horizontal lines, and routed lines are included in the initial 2D view.
 
 ## 1.10.0
 

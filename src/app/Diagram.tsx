@@ -479,16 +479,33 @@ function curve(a: Point, b: Point, bend: number) {
   };
 }
 
-function fit({ nodes, regions, frames = [], directions = [] }: LayoutResult): Frame {
+export function fit({ nodes, edges, regions, frames = [], directions = [] }: LayoutResult): Frame {
   const boxes = [
     ...nodes,
     ...directions,
     ...frames.map((f) => ({ x: f.x, y: f.y, box: { halfWidth: f.halfWidth, top: f.halfHeight, bottom: f.halfHeight } })),
   ];
-  const left = [...boxes.map((n) => n.x - n.box.halfWidth), ...regions.map((r) => r.x - r.radius)];
-  const right = [...boxes.map((n) => n.x + n.box.halfWidth), ...regions.map((r) => r.x + r.radius)];
-  const top = [...boxes.map((n) => n.y - n.box.top), ...regions.map((r) => r.y - r.radius)];
-  const bottom = [...boxes.map((n) => n.y + n.box.bottom), ...regions.map((r) => r.y + r.radius)];
+  const pathPoints = edges.flatMap(({ path }) => path ?? []);
+  const left = [
+    ...boxes.map((n) => n.x - n.box.halfWidth),
+    ...regions.map((r) => r.x - r.radius),
+    ...pathPoints.map(({ x }) => x),
+  ];
+  const right = [
+    ...boxes.map((n) => n.x + n.box.halfWidth),
+    ...regions.map((r) => r.x + r.radius),
+    ...pathPoints.map(({ x }) => x),
+  ];
+  const top = [
+    ...boxes.map((n) => n.y - n.box.top),
+    ...regions.map((r) => r.y - r.radius),
+    ...pathPoints.map(({ y }) => y),
+  ];
+  const bottom = [
+    ...boxes.map((n) => n.y + n.box.bottom),
+    ...regions.map((r) => r.y + r.radius),
+    ...pathPoints.map(({ y }) => y),
+  ];
   if (left.length === 0) return { x: -200, y: -200, width: 400, height: 400 };
   const [x, y] = [Math.min(...left) - MARGIN, Math.min(...top) - MARGIN];
   const [width, height] = [Math.max(...right) + MARGIN - x, Math.max(...bottom) + MARGIN - y];
