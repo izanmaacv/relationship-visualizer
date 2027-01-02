@@ -94,6 +94,13 @@ export function validateDataset({ meta, characters, groups }: SourceDataset): Is
       'states の importance は形式 1.4 以降で使えます。schema_version を "1.4" にしてください',
     );
   }
+  const supportsTreeCenters = schemaMajor > 1 || (schemaMajor === 1 && schemaMinor >= 5);
+  if (!supportsTreeCenters && meta.layout?.tree?.centers !== undefined) {
+    error(
+      "meta.layout.tree.centers",
+      'layout.tree.centers は形式 1.5 以降で使えます。schema_version を "1.5" にしてください',
+    );
+  }
 
   const scale = createTimeScale(meta);
   const types = relationTypesFor(meta);
@@ -217,6 +224,9 @@ export function validateDataset({ meta, characters, groups }: SourceDataset): Is
   }
   for (const person of meta.layout?.network?.axis ?? []) {
     if (!characters.some((c) => c.id === person)) error("meta.layout", `存在しない人物です: ${person}`);
+  }
+  for (const person of meta.layout?.tree?.centers ?? []) {
+    if (!characterById.has(person)) error("meta.layout.tree.centers", `存在しない人物です: ${person}`);
   }
   for (const type of Object.keys(meta.layout?.network?.relation_strength ?? {})) {
     if (!types[type]) error("meta.layout", `未定義の関係です: ${type}`);

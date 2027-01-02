@@ -161,6 +161,39 @@ describe("time-dependent character importance", () => {
   });
 });
 
+describe("tree centers", () => {
+  it("requires format 1.5 and known people", () => {
+    const old = broken((s) => {
+      s.meta.schema_version = "1.4";
+      s.meta.layout = { tree: { centers: ["kai"] } };
+    });
+    expect(messages(old, "error")).toContain(
+      'layout.tree.centers は形式 1.5 以降で使えます。schema_version を "1.5" にしてください',
+    );
+
+    const unknown = broken((s) => {
+      s.meta.schema_version = "1.5";
+      s.meta.layout = { tree: { centers: ["nobody"] } };
+    });
+    expect(messages(unknown, "error")).toContain("存在しない人物です: nobody");
+  });
+
+  it("accepts non-empty known centers in format 1.5", () => {
+    const source = broken((s) => {
+      s.meta.schema_version = "1.5";
+      s.meta.layout = { tree: { centers: ["kai"] } };
+    });
+    expect(metaSchema.parse(source.meta).layout?.tree?.centers).toEqual(["kai"]);
+    expect(messages(source, "error")).toEqual([]);
+    expect(
+      metaSchema.safeParse({
+        ...source.meta,
+        layout: { tree: { centers: [] } },
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe("エラー", () => {
   it.each<[string, RegExp, (s: SourceDataset) => void]>([
     ["存在しない人物", /存在しない人物/, (s) => (character(s, "kai").relations[0]!.target = "nobody")],

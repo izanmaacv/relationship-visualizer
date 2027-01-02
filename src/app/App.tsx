@@ -340,6 +340,7 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const [panelOpen, setPanelOpen] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [generations, setGenerations] = useState(defaults.tree.generations);
+  const [treeScope, setTreeScope] = useState<"all" | "focus">("all");
   const [arrangement, setArrangement] = useState(defaults.network.arrangement);
   const [directionByChoice, setDirectionByChoice] = useState<DirectionBy | "auto">("auto");
   const [groupByChoice, setGroupByChoice] = useState<GroupBy | "auto">("auto");
@@ -352,7 +353,8 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const time = points[step]!.value;
   const directionBy = effectiveGrouping(directionByChoice, directionByAt(defaults, scale, time));
   const groupBy = effectiveGrouping(groupByChoice, groupByAt(defaults, scale, time));
-  const { view, error } = useLayout(viewDataset, {
+  const layoutDataset = mode === "tree" && treeScope === "all" ? dataset : viewDataset;
+  const { view, error } = useLayout(layoutDataset, {
     mode,
     ...(spatial && { dimensions }),
     time,
@@ -360,7 +362,10 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     ...(hasMinor && { characters: characterFilter }),
     lang,
     ...(mode === "network" && { directionBy, arrangement }),
-    ...(mode === "tree" && { focus: selected, generations }),
+    ...(mode === "tree" && {
+      treeScope,
+      ...(treeScope === "focus" && { focus: selected, generations }),
+    }),
     ...(mode === "faction" && { groupBy }),
   });
   useEffect(() => setSelectedGroup(undefined), [mode, dataset]);
@@ -384,7 +389,13 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
   const filtered = view && view.request.mode !== "tree" ? shownPeople(view.snapshot, off) : undefined;
   const focusId = mode === "faction" ? undefined : view?.layout.focus ?? selected;
   const focus = view?.snapshot.characters.find((c) => c.id === focusId && (filtered?.has(c.id) ?? true));
-  const details = view && (panelOpen || mode !== "tree") && focus && focus.id === selected ? personDetails(view.snapshot, meta, focus.id) : undefined;
+  const details =
+    view &&
+    (panelOpen || mode !== "tree" || treeScope === "all") &&
+    focus &&
+    focus.id === selected
+      ? personDetails(view.snapshot, meta, focus.id)
+      : undefined;
   const select = (id: string | undefined) => {
     setSelectedGroup(undefined);
     setSelected(id);
@@ -395,13 +406,12 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     setSelectedGroup(id);
     setPanelOpen(true);
   };
-  // 家系図では選んだ人が図の中心なので、閉じても選択は残す
   const closePanel = () => {
     if (mode === "faction") {
       setSelectedGroup(undefined);
       return;
     }
-    if (mode === "tree") setPanelOpen(false);
+    if (mode === "tree" && treeScope === "focus") setPanelOpen(false);
     else select(undefined);
   };
   const selectedGroupDetails =
@@ -478,27 +488,50 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
             </label>
           )}
           {mode === "tree" && (
-            <div className="field" role="group" aria-label="世代数">
-              前後
-              <button
-                disabled={generations === 1}
-                onClick={() => setGenerations(generations === "all" ? 2 : generations - 1)}
-                aria-label="世代を減らす"
-              >
-                −
-              </button>
-              <output>{generations === "all" ? "全世代" : `${generations}世代`}</output>
-              <button
-                disabled={generations === "all"}
-                onClick={() => generations !== "all" && setGenerations(generations + 1)}
-                aria-label="世代を増やす"
-              >
-                ＋
-              </button>
-              <button aria-pressed={generations === "all"} onClick={() => setGenerations("all")}>
-                全世代
-              </button>
-            </div>
+            <>
+              <label className="field">
+                {lang === "ja" ? "範囲" : "Scope"}
+                <select
+                  aria-label={lang === "ja" ? "範囲" : "Scope"}
+                  value={treeScope}
+                  onChange={(e) => setTreeScope(e.target.value as "all" | "focus")}
+                >
+                  <option value="all">{lang === "ja" ? "全員" : "All"}</option>
+                  <option value="focus">{lang === "ja" ? "選んだ人の家系" : "Selected person's family"}</option>
+                </select>
+              </label>
+              {treeScope === "focus" && (
+                <div className="field" role="group" aria-label={lang === "ja" ? "世代数" : "Generations"}>
+                  {lang === "ja" ? "前後" : "Around"}
+                  <button
+                    disabled={generations === 1}
+                    onClick={() => setGenerations(generations === "all" ? 2 : generations - 1)}
+                    aria-label={lang === "ja" ? "世代を減らす" : "Fewer generations"}
+                  >
+                    −
+                  </button>
+                  <output>
+                    {generations === "all"
+                      ? lang === "ja"
+                        ? "全世代"
+                        : "All generations"
+                      : lang === "ja"
+                        ? `${generations}世代`
+                        : `${generations} generations`}
+                  </output>
+                  <button
+                    disabled={generations === "all"}
+                    onClick={() => generations !== "all" && setGenerations(generations + 1)}
+                    aria-label={lang === "ja" ? "世代を増やす" : "More generations"}
+                  >
+                    ＋
+                  </button>
+                  <button aria-pressed={generations === "all"} onClick={() => setGenerations("all")}>
+                    {lang === "ja" ? "全世代" : "All"}
+                  </button>
+                </div>
+              )}
+            </>
           )}
           {mode === "network" && directionBy !== "none" && (
             <label className="field">
@@ -632,7 +665,7 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
           </span>
           {focus && (
             <span>
-              {view.request.mode === "tree" ? "中心: " : "選択中: "}
+              {view.request.mode === "tree" && view.request.treeScope === "focus" ? "中心: " : "選択中: "}
               <strong>{localize(focus.name, lang)}</strong>
               {focus.title && `（${localize(focus.title, lang)}）`}
             </span>

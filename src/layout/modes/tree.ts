@@ -1,9 +1,16 @@
 import { hierarchy, tree } from "d3-hierarchy";
+import type { Dataset } from "../../schema/schema.ts";
+import type { Snapshot } from "../../time/snapshot.ts";
+import { generationLayout } from "../generations.ts";
+import type { Pulls } from "../boxes.ts";
 import { createNode } from "../box.ts";
 import { strengthOf } from "../edges.ts";
-import type { LayoutEdge, LayoutMode, LayoutNode } from "../types.ts";
+import type { LayoutContext, LayoutEdge, LayoutMode, LayoutNode } from "../types.ts";
 import { createKinship, type Kinship } from "./kinship.ts";
 import { routeTree, startOf, type Bracket, type Descent } from "./treeLines.ts";
+import { PARTNER_GAP, UNIT_GAP } from "../treeConstants.ts";
+
+export { PARTNER_GAP, UNIT_GAP } from "../treeConstants.ts";
 
 /** 横に並べる夫婦のまとまり。 */
 interface Unit {
@@ -13,16 +20,19 @@ interface Unit {
   next: Unit[];
 }
 
-export const PARTNER_GAP = 26;
-export const UNIT_GAP = 34;
-
 export const treeMode: LayoutMode = {
   id: "tree",
   label: { ja: "家系図", en: "Family tree" },
-  arrange({ dataset, snapshot, settings, view }) {
+  arrange(context) {
+    const { dataset, snapshot, settings, view } = context;
+    if (view.treeScope !== "focus") return allFamilyLayout(context);
+
     const kinship = createKinship(dataset, snapshot, settings.tree.primaryParent);
     const names = new Map(snapshot.characters.map((c) => [c.id, c.name]));
-    const focus = view.focus && names.has(view.focus) ? view.focus : kinship.mostConnected();
+    const focus =
+      (view.focus && names.has(view.focus) ? view.focus : undefined) ??
+      dataset.meta.layout?.tree?.centers?.find((id) => names.has(id)) ??
+      kinship.mostConnected();
     if (!focus) return { nodes: [], edges: [], regions: [], groupEdges: [] };
 
     const generations = view.generations ?? settings.tree.generations;
@@ -50,6 +60,53 @@ export const treeMode: LayoutMode = {
     };
   },
 };
+
+const familyDatasets = new WeakMap<Dataset, Dataset>();
+
+function allFamilyLayout(context: LayoutContext) {
+  const { dataset, snapshot, settings } = context;
+  let familyDataset = familyDatasets.get(dataset);
+  if (!familyDataset) {
+    familyDataset = {
+      ...dataset,
+      groups: [],
+      relations: dataset.relations.filter(isFamilyRelation),
+    };
+    familyDatasets.set(dataset, familyDataset);
+  }
+
+  const relations = snapshot.relations.filter(isFamilyRelation);
+  const linked = new Set(relations.flatMap((relation) => [relation.source, relation.target]));
+  const familySnapshot: Snapshot = {
+    characters: snapshot.characters.filter((person) => linked.has(person.id)),
+    relations,
+    groups: [],
+  };
+  const axis = new Set(
+    (dataset.meta.layout?.tree?.centers ?? []).filter((id) => familySnapshot.characters.some((person) => person.id === id)),
+  );
+  const familySettings = { ...settings, network: { ...settings.network, lineage: ["child_of"] } };
+  const pulls: Pulls = {
+    bonds: new Map(),
+    central: new Map([...axis].map((id) => [id, 6])),
+  };
+  return generationLayout(
+    {
+      ...context,
+      dataset: familyDataset,
+      snapshot: familySnapshot,
+      settings: familySettings,
+      view: { ...context.view, treeScope: "all" },
+    },
+    "house",
+    pulls,
+    axis,
+  );
+}
+
+function isFamilyRelation(relation: { type: string; kind?: string }): boolean {
+  return relation.type === "child_of" || relation.type === "spouse" || (relation.type === "sibling" && relation.kind !== "sworn");
+}
 
 interface Plan {
   units: Unit[];
