@@ -5,7 +5,7 @@ export interface LabelBox {
   halfWidth: number;
   top: number;
   bottom: number;
-  priority: number;
+  priority: number | RegionLabelPriority;
   alternatives?: readonly {
     x: number;
     y: number;
@@ -13,6 +13,20 @@ export interface LabelBox {
     top?: number;
     bottom?: number;
   }[];
+}
+
+export type RegionLabelPriority = readonly [selected: number, frontDistance: number, count: number];
+
+export function regionLabelPriority({
+  selected,
+  frontDistance,
+  count,
+}: {
+  selected: boolean;
+  frontDistance: number;
+  count: number;
+}): RegionLabelPriority {
+  return [selected ? 1 : 0, frontDistance, count];
 }
 
 interface Rectangle {
@@ -37,6 +51,14 @@ function overlaps(a: Rectangle, b: Rectangle): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
+function comparePriority(a: LabelBox["priority"], b: LabelBox["priority"]): number {
+  if (typeof a === "number") {
+    return typeof b === "number" ? b - a : 1;
+  }
+  if (typeof b === "number") return -1;
+  return b[0] - a[0] || a[1] - b[1] || b[2] - a[2];
+}
+
 export function pickLabels(
   boxes: readonly LabelBox[],
   bounds: { halfWidth: number; halfHeight: number },
@@ -45,7 +67,7 @@ export function pickLabels(
   const occupied = fixed.map(rectangle);
   const kept = new Map<string, number>();
   const sorted = [...boxes].sort(
-    (a, b) => b.priority - a.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    (a, b) => comparePriority(a.priority, b.priority) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
   );
 
   for (const box of sorted) {
