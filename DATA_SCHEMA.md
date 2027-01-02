@@ -57,7 +57,7 @@ dataset-xxx/
 
 | 項目 | 必須 | 内容 |
 |---|---|---|
-| `schema_version` | 必須 | データ形式の版（現行は `1.4`、`0.1` は旧形式） |
+| `schema_version` | 必須 | データ形式の版（現行は `1.5`、`0.1` は旧形式） |
 | `id` / `title` | 必須 | 作品IDと作品名 |
 | `default_lang` / `supported_langs` | 必須 | 既定の言語と対応言語 |
 | `timeline_mode` | 必須 | `discrete`（巻・章）または `continuous`（年・日付） |
@@ -77,6 +77,7 @@ dataset-xxx/
 | 項目 | 内容 |
 |---|---|
 | `layout.characters` | 形式 `1.3` 以降。初期表示する人物。`all`（既定）または `main` |
+| `layout.tree.centers` | 形式 `1.5` 以降。人物IDを1つ以上並べます。家系図の軸と未選択時の中心候補に使います。 |
 | `layout.faction.group_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "group_by": "faction" }` の配列。時点は時間軸順に並べます。 |
 | `layout.network.direction_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "direction_by": "none" }` の配列。`direction_by` は `nation` / `house` / `faction` / `organization` / `none`。時点は時間軸順に並べます。 |
 
@@ -273,6 +274,7 @@ dataset-xxx/
 
 | 形式 | 追加項目 |
 |---|---|
+| `1.5` | `layout.tree.centers` |
 | `1.4` | `characters[].states[].importance` |
 | `1.3` | `characters[].importance`、`layout.characters` |
 | `1.2` | `layout.faction.group_by_changes`、`layout.network.direction_by_changes` |

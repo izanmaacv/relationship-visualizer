@@ -20,7 +20,13 @@ const crowns = buildExample("twin-crowns");
 const times = createTimeScale(crowns.meta).points.map((p) => p.value);
 
 function layout(options: Partial<LayoutRequest> & { mode: string }, dataset: Dataset = crowns) {
-  return computeLayout(dataset, { time: 1, spoilerGuard: true, lang: "ja", ...options });
+  return computeLayout(dataset, {
+    time: 1,
+    spoilerGuard: true,
+    lang: "ja",
+    ...(options.mode === "tree" && options.treeScope === undefined ? { treeScope: "focus" } : {}),
+    ...options,
+  });
 }
 const at = (result: LayoutResult, id: string) => result.nodes.find((n) => n.id === id)!;
 

@@ -102,6 +102,7 @@ export interface ViewOptions {
   lang: string;
   focus?: string;
   generations?: number | "all";
+  treeScope?: "all" | "focus";
   groupBy?: GroupBy;
   directionBy?: DirectionBy;
   arrangement?: Arrangement;

@@ -57,7 +57,7 @@ Let `t` be the selected time.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | Yes | Data format version (current: `1.4`; `0.1` is legacy) |
+| `schema_version` | Yes | Data format version (current: `1.5`; `0.1` is legacy) |
 | `id` / `title` | Yes | Work ID and title |
 | `default_lang` / `supported_langs` | Yes | Default and supported languages |
 | `timeline_mode` | Yes | `discrete` (volumes/chapters) or `continuous` (years/dates) |
@@ -77,6 +77,7 @@ Let `t` be the selected time.
 | Field | Meaning |
 |---|---|
 | `layout.characters` | Format `1.3` or later. Initial character filter: `all` (default) or `main`. |
+| `layout.tree.centers` | Format `1.5` or later. A list of one or more person IDs used as family-tree axis people and fallback centers. |
 | `layout.faction.group_by_changes` | Format `1.2` or later. An array of `{ "from": "vol3", "group_by": "faction" }`; times must be in timeline order. |
 | `layout.network.direction_by_changes` | Format `1.2` or later. An array of `{ "from": "vol3", "direction_by": "none" }`; `direction_by` is `nation`, `house`, `faction`, `organization`, or `none`. Times must be in timeline order. |
 
@@ -273,6 +274,7 @@ This file combines data that passed validation. Omitted `reveal_at` values are f
 
 | Format | Added field |
 |---|---|
+| `1.5` | `layout.tree.centers` |
 | `1.4` | `characters[].states[].importance` |
 | `1.3` | `characters[].importance`, `layout.characters` |
 | `1.2` | `layout.faction.group_by_changes`, `layout.network.direction_by_changes` |

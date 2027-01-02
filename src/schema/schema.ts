@@ -132,6 +132,7 @@ const layout = z.strictObject({
     .optional(),
   tree: z
     .strictObject({
+      centers: z.array(id).min(1).optional(),
       generations: z.union([z.number().int().min(1), z.literal("all")]).optional(),
       primary_parent: z.enum(["adoptive", "biological"]).optional(),
     })

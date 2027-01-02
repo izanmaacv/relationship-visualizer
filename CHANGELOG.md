@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.9.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.9.0`、対応する `FORMAT_VERSION` は `1.5` です。家系図に全員表示と選択人物の家系表示を追加し、作品ごとに複数の中心候補を設定できます。
+- **English:** App `APP_VERSION` is `1.9.0`; supported `FORMAT_VERSION` is `1.5`. The family tree can show all visible family lines or the selected person's family, with optional per-work center people.
+
 ## 1.8.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.8.0`、対応する `FORMAT_VERSION` は `1.4` です。状態ごとに人物の `importance` を変更でき、主要人物のみの表示を時点に合わせて更新します。

@@ -131,16 +131,18 @@ Keep the authored relation direction: the author is `source`, and the other pers
 
 **Purpose:** Explore blood relations, marriage, and adoption. 2D only.
 
-1. Center the selected person. If none is selected, use the person with the most parent-child and spouse relations.
-2. Put parents one row above children; spouses and siblings share a row.
-3. Show ancestors and descendants of the center person, with no generation limit. Start with two generations in each direction, from grandparents to grandchildren.
-4. Include siblings of the center person and spouses of visible blood relatives. Add collateral relatives such as aunts, uncles, and cousins with the stage-5 “entire family” option.
-5. Place spouses next to each other. If a person has multiple spouses, order them by marriage date.
-6. Order siblings left to right by `birth.order`, then birth year. If neither is available, use ID order.
-7. Place adopted children below adoptive parents and draw a separate line to birth parents. The preferred parent can be changed in settings.
-8. If a person cannot fit in one place, e.g. because of cousin marriage, show them twice and mark them as the same person.
-9. Selecting another person re-centers the tree.
-10. Separate parent lines with different kinds or parent sets to reduce overlap. Branch siblings with the same kind and parent set from one shared line. Order rows to reduce crossings and add space where many lines pass. Route parent-child edges spanning multiple rows around people and names.
+1. Choose between “All” and “Selected person's family”; “All” is the default.
+2. “All” shows everyone connected by a visible parent-child, spouse, or non-sworn sibling relation. People with no visible family link are omitted. Visible people listed in `tree.centers` are emphasized as axis people.
+3. In “Selected person's family,” center the selected person if visible. Otherwise, use the first visible person in `tree.centers`, then the person with the most parent-child and spouse relations.
+4. “Selected person's family” shows the center person's ancestors and descendants. There is no generation limit; choose “All generations.” The initial view shows two generations in each direction, from grandparents to grandchildren.
+5. Put parents one row above children; spouses and siblings share a row.
+6. “Selected person's family” includes the center person's siblings and spouses of visible blood relatives. “All” also shows collateral relatives such as aunts, uncles, and cousins.
+7. In “Selected person's family,” place spouses next to each other. If a person has multiple spouses, order them by marriage date.
+8. In “Selected person's family,” order siblings left to right by `birth.order`, then birth year. If neither is available, use ID order.
+9. In “Selected person's family,” place adopted children below adoptive parents and draw a separate line to birth parents. The preferred parent can be changed in settings.
+10. In “Selected person's family,” if a person cannot fit in one place, e.g. because of cousin marriage, show them twice and mark them as the same person.
+11. In “All,” selecting a person highlights them and shows details without changing the layout. In “Selected person's family,” selecting a person centers and rearranges the tree.
+12. Separate parent lines with different kinds or parent sets to reduce overlap. Branch siblings with the same kind and parent set from one shared line. Order rows to reduce crossings and add space where many lines pass. Route parent-child edges spanning multiple rows around people and names.
 
 - Use a foster parent as the generation reference only when neither adoptive nor birth parents are visible. Otherwise, show the foster parent beside the child with an edge.
 - When a foster or step-parent is centered, place their child one row below.
@@ -179,7 +181,8 @@ Write only values to change under `layout` in `meta.json`. Omitted values use th
 | `network.direction_by` | `nation` | Grouping: `nation`, `house`, `faction`, `organization`, or `none`. Use `category_labels` to change the displayed category names |
 | `network.direction_by_changes` | None | Change network grouping over time (format `1.2` or later; `from` values are in timeline order) |
 | `network.direction_pull` | 8 | Radial attraction toward group direction (0–10) |
-| `tree.generations` | 2 | Generations initially shown in each direction; integer ≥1 or `"all"` |
+| `tree.centers` | None | Person IDs (format `1.5` or later). Emphasized as axis people in “All” and used as fallback centers in “Selected person's family” |
+| `tree.generations` | 2 | Generations initially shown in each direction in “Selected person's family”; integer ≥1 or `"all"` |
 | `tree.primary_parent` | `adoptive` | Parent used for adopted children: `adoptive` or `biological` |
 | `faction.group_by` | `nation` | Initial work grouping: `nation`, `house`, `faction`, or `organization` |
 | `faction.group_by_changes` | None | Change faction grouping over time (format `1.2` or later; `from` values are in timeline order) |
@@ -211,4 +214,4 @@ Filtering, overlap handling, animation, and the detail panel are shared.
 - With spoiler guard on, invisible people's circles, edges, labels, and counts do not appear.
 - Measure layout time for 2,000 people and 5,000 relations to set the Stage 2 performance target.
 
-Assigning time, generation, or rank to 3D height, and showing an entire family including collateral lines, are planned for Stage 5.
+Assigning time, generation, or rank to 3D height is planned for Stage 5.
