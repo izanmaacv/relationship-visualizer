@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeLayout, type LayoutRequest } from "../src/layout/engine.ts";
+import { UNIT_GAP } from "../src/layout/treeConstants.ts";
 import type { Dataset } from "../src/schema/schema.ts";
 import { createTimeScale } from "../src/time/timeScale.ts";
 import { buildExample } from "./helpers.ts";
@@ -57,6 +58,15 @@ function xOrder(nodes: { id: string; x: number }[], ids: string[]) {
     .map((node) => node.id);
 }
 
+function xExtent(nodes: { x: number; box: { halfWidth: number } }[]) {
+  return Math.max(...nodes.map((node) => node.x + node.box.halfWidth)) -
+    Math.min(...nodes.map((node) => node.x - node.box.halfWidth));
+}
+
+function visibleWidthBudget(nodes: { box: { halfWidth: number } }[]) {
+  return nodes.reduce((sum, node) => sum + 2 * node.box.halfWidth, UNIT_GAP * Math.max(0, nodes.length - 1));
+}
+
 describe("家系図の範囲", () => {
   it("既定の全員表示では、見えている親族だけを出し、枠を作らない", () => {
     const result = layout(familyDataset(), "vol1").layout;
@@ -79,6 +89,8 @@ describe("家系図の範囲", () => {
     const after = layout(data, "vol2").layout;
 
     expect(xOrder(before.nodes, ["a", "b", "c"])).toEqual(xOrder(after.nodes, ["a", "b", "c"]));
+    expect(xExtent(before.nodes)).toBeLessThan(visibleWidthBudget(before.nodes));
+    expect(xExtent(after.nodes)).toBeLessThan(visibleWidthBudget(after.nodes));
   });
 
   it("主要人物フィルターを切り替えても、残る人の左右順は変わらない", () => {
@@ -87,6 +99,8 @@ describe("家系図の範囲", () => {
     const main = layout(data, "vol2", { characters: "main" }).layout;
 
     expect(xOrder(all.nodes, ["a", "b", "d", "e"])).toEqual(xOrder(main.nodes, ["a", "b", "d", "e"]));
+    expect(xExtent(all.nodes)).toBeLessThan(visibleWidthBudget(all.nodes));
+    expect(xExtent(main.nodes)).toBeLessThan(visibleWidthBudget(main.nodes));
   });
 
   it("中心人物は見えている家族ノードだけを軸にする", () => {
