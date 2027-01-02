@@ -1,4 +1,5 @@
 import type { Dataset } from "../schema/schema.ts";
+import { createTimeScale } from "../time/timeScale.ts";
 
 export function hasMinorCharacters(dataset: Dataset): boolean {
   return dataset.characters.some(
@@ -10,14 +11,24 @@ export function hasMinorCharacters(dataset: Dataset): boolean {
 export function mainCharactersOnly(dataset: Dataset): Dataset {
   if (!hasMinorCharacters(dataset)) return dataset;
 
+  const scale = createTimeScale(dataset.meta);
+  const firstTime =
+    dataset.meta.timeline_mode === "continuous"
+      ? scale.start(dataset.meta.timeline.start)
+      : scale.points[0]?.value;
+  const isMinorFromAppearance = (character: Dataset["characters"][number]) =>
+    character.states.some((state) => {
+      if (state.from !== undefined || state.importance !== "minor") return false;
+      if (state.reveal_at === undefined) return true;
+      const revealAt = scale.start(state.reveal_at);
+      const appearance = character.appear_at === undefined ? firstTime : scale.start(character.appear_at);
+      return revealAt !== undefined && appearance !== undefined && revealAt <= appearance;
+    });
+
   const characters = dataset.characters.filter(
     (character) =>
       !(
-        (character.importance === "minor" ||
-          character.states.some(
-            (state) =>
-              state.from === undefined && state.reveal_at === undefined && state.importance === "minor",
-          )) &&
+        (character.importance === "minor" || isMinorFromAppearance(character)) &&
         !character.states.some((state) => state.importance === "main")
       ),
   );

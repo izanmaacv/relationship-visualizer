@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { buildDataset } from "../src/data/build.ts";
 import { mainCharactersOnly, hasMinorCharacters } from "../src/data/mainCharacters.ts";
 import type { Dataset } from "../src/schema/schema.ts";
-import { buildExample } from "./helpers.ts";
+import { buildExample, loadExample } from "./helpers.ts";
 
 function datasetWithMinor() {
   const dataset = buildExample("ash-tower");
@@ -81,5 +82,39 @@ describe("mainCharactersOnly", () => {
     dataset.characters = [character];
 
     expect(mainCharactersOnly(dataset).characters).toEqual([]);
+  });
+
+  it("removes a built minor known from the character's appearance and its only-member group", () => {
+    const source = loadExample("ash-tower");
+    const character = source.characters.find((person) => person.id === "kai")!;
+    character.appear_at = "vol2";
+    delete character.importance;
+    character.states = [{ name: { ja: "カイ", en: "Kai" }, status: "alive", importance: "minor" }];
+    character.relations = [];
+    source.characters = [character];
+    const group = structuredClone(source.groups[0]!);
+    group.id = "only_kai";
+    group.members = [{ id: character.id }];
+    group.belongs_to = [];
+    group.relations = [];
+    source.groups = [group];
+
+    const dataset = buildDataset(source);
+    expect(dataset.characters[0]?.states[0]?.reveal_at).toBe("vol2");
+    const reduced = mainCharactersOnly(dataset);
+
+    expect(reduced.characters.map((person) => person.id)).toEqual([]);
+    expect(reduced.groups.map((item) => item.id)).toEqual([]);
+  });
+
+  it("keeps a from-less minor state revealed after the character appears", () => {
+    const dataset = buildExample("ash-tower");
+    const character = dataset.characters.find((person) => person.id === "kai")!;
+    delete character.importance;
+    character.states = [
+      { ...character.states[0]!, from: undefined, reveal_at: "vol2", importance: "minor" },
+    ];
+
+    expect(mainCharactersOnly(dataset).characters.some((person) => person.id === character.id)).toBe(true);
   });
 });
