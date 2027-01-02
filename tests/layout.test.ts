@@ -9,6 +9,7 @@ import { computeLayout, layoutModes, type LayoutRequest } from "../src/layout/en
 import { generationNumbers } from "../src/layout/generations.ts";
 import { arcPoints, clearSpot, curvePoints, freeSpot } from "../src/layout/route.ts";
 import type { LayoutResult, Point } from "../src/layout/types.ts";
+import { mainCharactersOnly } from "../src/data/mainCharacters.ts";
 import { relationTypesFor } from "../src/schema/relationTypes.ts";
 import type { Dataset } from "../src/schema/schema.ts";
 import { createTimeScale } from "../src/time/timeScale.ts";
@@ -23,12 +24,64 @@ function layout(options: Partial<LayoutRequest> & { mode: string }, dataset: Dat
 }
 const at = (result: LayoutResult, id: string) => result.nodes.find((n) => n.id === id)!;
 
+function mainFilterLayoutDatasets(): { withMinor: Dataset; withoutMinor: Dataset; groupId: string } {
+  const withoutMinor = buildExample("ash-tower");
+  const withMinor = structuredClone(withoutMinor);
+  const mainId = withoutMinor.characters[0]!.id;
+  const minor = { ...structuredClone(withMinor.characters[0]!), id: "minor", importance: "minor" as const };
+  const template = structuredClone(withoutMinor.groups[0]!);
+  const groupId = "filter_group";
+  const group = (members: Dataset["groups"][number]["members"]): Dataset["groups"][number] => ({
+    ...structuredClone(template),
+    id: groupId,
+    category: "nation",
+    belongs_to: [],
+    members,
+    relations: [],
+  });
+
+  withMinor.characters.push(minor);
+  withMinor.relations.push({ id: "minor_friend", type: "friend", source: minor.id, target: mainId });
+  withMinor.groups = [group([{ id: mainId }, { id: minor.id }])];
+  withoutMinor.groups = [group([{ id: mainId }])];
+  return { withMinor, withoutMinor, groupId };
+}
+
 function setLineage(dataset: Dataset, lineage: string[]) {
   dataset.meta.layout = {
     ...dataset.meta.layout,
     network: { ...dataset.meta.layout?.network, lineage },
   };
 }
+
+it("recomputes faction counts and network positions from main characters only", () => {
+  const { withMinor, withoutMinor, groupId } = mainFilterLayoutDatasets();
+  const dataset = mainCharactersOnly(withMinor);
+  const time = createTimeScale(dataset.meta).points.at(-1)!.value;
+  const factionRequest: LayoutRequest = {
+    mode: "faction",
+    time,
+    spoilerGuard: true,
+    lang: "ja",
+    groupBy: "nation",
+  };
+  const region = (data: Dataset) =>
+    computeLayout(data, factionRequest).layout.regions.find((item) => item.groupId === groupId)!;
+  const filteredRegion = region(dataset);
+  const baselineRegion = region(withoutMinor);
+  const unfilteredRegion = region(withMinor);
+
+  expect(filteredRegion.count).toBe(baselineRegion.count);
+  expect(filteredRegion.count).toBe(1);
+  expect(unfilteredRegion.count).toBe(2);
+
+  const networkRequest: LayoutRequest = { mode: "network", time, spoilerGuard: true, lang: "ja", directionBy: "none" };
+  const positions = (data: Dataset) =>
+    computeLayout(data, networkRequest).layout.nodes
+      .map(({ id, x, y, z }) => ({ id, x, y, z }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  expect(positions(dataset)).toEqual(positions(withoutMinor));
+});
 
 function groupingDataset(): Dataset {
   const data = structuredClone(crowns);

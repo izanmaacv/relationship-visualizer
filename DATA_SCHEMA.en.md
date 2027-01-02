@@ -1,6 +1,6 @@
 [日本語](DATA_SCHEMA.md) | English
 
-# Data schema (format 1.2)
+# Data schema (format 1.3)
 
 How to write JSON in a work's repository. See `examples/ash-tower/` for a complete example.
 
@@ -57,7 +57,7 @@ Let `t` be the selected time.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `schema_version` | Yes | Data format version (current: `1.2`; `0.1` is legacy) |
+| `schema_version` | Yes | Data format version (current: `1.3`; `0.1` is legacy) |
 | `id` / `title` | Yes | Work ID and title |
 | `default_lang` / `supported_langs` | Yes | Default and supported languages |
 | `timeline_mode` | Yes | `discrete` (volumes/chapters) or `continuous` (years/dates) |
@@ -65,7 +65,7 @@ Let `t` be the selected time.
 | `calendars` | Optional | Calendar conversion for continuous time |
 | `ranks` | Optional | Rank list; higher `order` means higher rank |
 | `custom_relation_types` | Optional | Custom relation types; IDs start with `x_` |
-| `layout` | Optional | Layout overrides; write only values to change |
+| `layout` | Optional | Layout and initial display settings; write only values to change |
 | `category_labels` | Optional | Grouping labels (format `1.1` or later). Provide localized nouns for any of `nation`, `house`, `faction`, or `organization` |
 
 ```json
@@ -76,8 +76,11 @@ Let `t` be the selected time.
 
 | Field | Meaning |
 |---|---|
+| `layout.characters` | Format `1.3` or later. Initial character filter: `all` (default) or `main`. |
 | `layout.faction.group_by_changes` | Format `1.2` or later. An array of `{ "from": "vol3", "group_by": "faction" }`; times must be in timeline order. |
 | `layout.network.direction_by_changes` | Format `1.2` or later. An array of `{ "from": "vol3", "direction_by": "none" }`; `direction_by` is `nation`, `house`, `faction`, `organization`, or `none`. Times must be in timeline order. |
+
+With the `main` character filter, groups without a remaining character are removed, except ancestors of groups with a remaining character.
 
 ```json
 {
@@ -142,6 +145,7 @@ Reference only time IDs defined here.
 |---|---|---|
 | `id` | Yes | Person ID |
 | `appear_at` | Yes | When readers first see the person |
+| `importance` | Optional | `main` or `minor`; defaults to `main`. Applies to the whole person and is not time-dependent. |
 | `birth` | Optional | `at` (birth date/year), `order` (sibling order), and `reveal_at` |
 | `states` | Yes | Information that changes over time |
 | `relations` | Yes | Relations authored from this person's side; use `[]` if none |
@@ -268,5 +272,6 @@ This file combines data that passed validation. Omitted `reveal_at` values are f
 
 | Format | Added field |
 |---|---|
+| `1.3` | `characters[].importance`, `layout.characters` |
 | `1.2` | `layout.faction.group_by_changes`, `layout.network.direction_by_changes` |
 | `1.1` | `category_labels` |

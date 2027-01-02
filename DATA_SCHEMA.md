@@ -1,6 +1,6 @@
 日本語 | [English](DATA_SCHEMA.en.md)
 
-# データ仕様（データ形式 1.2）
+# データ仕様（データ形式 1.3）
 
 作品リポジトリに置くJSONの書き方です。実例は `examples/ash-tower/` にあります。
 
@@ -57,7 +57,7 @@ dataset-xxx/
 
 | 項目 | 必須 | 内容 |
 |---|---|---|
-| `schema_version` | 必須 | データ形式の版（現行は `1.2`、`0.1` は旧形式） |
+| `schema_version` | 必須 | データ形式の版（現行は `1.3`、`0.1` は旧形式） |
 | `id` / `title` | 必須 | 作品IDと作品名 |
 | `default_lang` / `supported_langs` | 必須 | 既定の言語と対応言語 |
 | `timeline_mode` | 必須 | `discrete`（巻・章）または `continuous`（年・日付） |
@@ -65,7 +65,7 @@ dataset-xxx/
 | `calendars` | 任意 | 連続時間で使う暦の換算 |
 | `ranks` | 任意 | 身分の一覧。`order` が大きいほど上位 |
 | `custom_relation_types` | 任意 | 作品独自の関係。IDは `x_` で始める |
-| `layout` | 任意 | 配置ルールの調整。変えたい値だけを書く |
+| `layout` | 任意 | 配置ルールや初期表示の調整。変えたい値だけを書く |
 | `category_labels` | 任意 | 分け方の表示名（形式 `1.1` 以降）。`nation` / `house` / `faction` / `organization` のうち、変えたい分類の名詞を書く |
 
 ```json
@@ -76,8 +76,11 @@ dataset-xxx/
 
 | 項目 | 内容 |
 |---|---|
+| `layout.characters` | 形式 `1.3` 以降。初期表示する人物。`all`（既定）または `main` |
 | `layout.faction.group_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "group_by": "faction" }` の配列。時点は時間軸順に並べます。 |
 | `layout.network.direction_by_changes` | 形式 `1.2` 以降。`{ "from": "vol3", "direction_by": "none" }` の配列。`direction_by` は `nation` / `house` / `faction` / `organization` / `none`。時点は時間軸順に並べます。 |
+
+人物フィルターが `main` のとき、残る人物がいないグループは削除します。ただし、残る人物がいる下位グループを含む上位グループは残します。
 
 ```json
 {
@@ -142,6 +145,7 @@ dataset-xxx/
 |---|---|---|
 | `id` | 必須 | 人物ID |
 | `appear_at` | 必須 | 読者の前に登場する時点 |
+| `importance` | 任意 | `main` / `minor`。省略時は `main`。人物全体に適用し、時点では変わりません |
 | `birth` | 任意 | `at`（生年）、`order`（兄弟の並び順）、`reveal_at` |
 | `states` | 必須 | 時期によって変わる情報 |
 | `relations` | 必須 | この人物の側に書く関係。なければ `[]` |
@@ -268,5 +272,6 @@ dataset-xxx/
 
 | 形式 | 追加項目 |
 |---|---|
+| `1.3` | `characters[].importance`、`layout.characters` |
 | `1.2` | `layout.faction.group_by_changes`、`layout.network.direction_by_changes` |
 | `1.1` | `category_labels` |

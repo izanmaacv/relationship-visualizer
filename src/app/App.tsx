@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from "re
 import { DEFAULT_DATA } from "../data/defaultData.ts";
 import { linkedDataset, withData } from "../data/datasetLink.ts";
 import { getHistory, listHistory, removeHistory, saveHistory, type HistoryEntry } from "../data/history.ts";
+import { hasMinorCharacters, mainCharactersOnly } from "../data/mainCharacters.ts";
 import { DatasetError, fetchDataset, openDataset } from "../data/openDataset.ts";
 import { localize } from "../layout/box.ts";
 import { layoutModes } from "../layout/engine.ts";
@@ -315,7 +316,13 @@ interface ViewerProps {
 }
 
 function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
-  const { meta } = dataset;
+  const [characterFilter, setCharacterFilter] = useState<"all" | "main">(dataset.meta.layout?.characters ?? "all");
+  const hasMinor = useMemo(() => hasMinorCharacters(dataset), [dataset]);
+  const viewDataset = useMemo(
+    () => (characterFilter === "main" && hasMinor ? mainCharactersOnly(dataset) : dataset),
+    [characterFilter, dataset, hasMinor],
+  );
+  const { meta } = viewDataset;
   const groupings = groupingLabels(meta);
   const scale = useMemo(() => createTimeScale(meta), [meta]);
   const { points } = scale;
@@ -339,11 +346,13 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
 
   const [off, setOff] = useState<ReadonlySet<string>>(new Set());
 
+  useEffect(() => setCharacterFilter(dataset.meta.layout?.characters ?? "all"), [dataset]);
+
   const spatial = layoutModes.find((m) => m.id === mode)!.spatial;
   const time = points[step]!.value;
   const directionBy = effectiveGrouping(directionByChoice, directionByAt(defaults, scale, time));
   const groupBy = effectiveGrouping(groupByChoice, groupByAt(defaults, scale, time));
-  const { view, error } = useLayout(dataset, {
+  const { view, error } = useLayout(viewDataset, {
     mode,
     ...(spatial && { dimensions }),
     time,
@@ -354,6 +363,14 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
     ...(mode === "faction" && { groupBy }),
   });
   useEffect(() => setSelectedGroup(undefined), [mode, dataset]);
+  useEffect(() => {
+    if (selected && !viewDataset.characters.some((character) => character.id === selected)) {
+      setSelected(undefined);
+    }
+    if (selectedGroup && !viewDataset.groups.some((group) => group.id === selectedGroup)) {
+      setSelectedGroup(undefined);
+    }
+  }, [selected, selectedGroup, viewDataset]);
   const visibleRegionIds = useMemo(
     () => new Set(view ? hideGroups(view, off).regions.map((region) => region.groupId) : []),
     [view, off],
@@ -450,6 +467,15 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
             <input type="checkbox" checked={spoilerGuard} onChange={(e) => setSpoilerGuard(e.target.checked)} />
             ネタバレ防止
           </label>
+          {hasMinor && (
+            <label className="field">
+              {lang === "ja" ? "人物" : "People"}
+              <select value={characterFilter} onChange={(e) => setCharacterFilter(e.target.value as "all" | "main")}>
+                <option value="all">{lang === "ja" ? "全員" : "Everyone"}</option>
+                <option value="main">{lang === "ja" ? "主要人物のみ" : "Main characters only"}</option>
+              </select>
+            </label>
+          )}
           {mode === "tree" && (
             <div className="field" role="group" aria-label="世代数">
               前後
@@ -540,8 +566,8 @@ function Viewer({ dataset, menu, alert, savedVersionNotice }: ViewerProps) {
           lang={lang}
           off={off}
           includeUnassigned={mode === "faction" && view.layout.regions.some((region) => region.unassigned)}
-          onToggle={(id) => setOff(toggleGroup(dataset, off, id))}
-          onAll={(on) => setOff(on ? new Set() : allGroups(dataset))}
+          onToggle={(id) => setOff(toggleGroup(viewDataset, off, id))}
+          onAll={(on) => setOff(on ? new Set() : allGroups(viewDataset))}
         />
       )}
 

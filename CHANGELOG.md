@@ -1,5 +1,10 @@
 # 変更履歴 / Changelog
 
+## 1.7.0
+
+- **日本語:** アプリ `APP_VERSION` は `1.7.0`、対応する `FORMAT_VERSION` は `1.3` です。人物に `importance` を設定し、主要人物だけを残したデータから配置とグループ人数・関係を再計算できます。
+- **English:** App `APP_VERSION` is `1.7.0`; supported `FORMAT_VERSION` is `1.3`. Set character `importance` and recompute layouts, group counts, and relations from main characters only.
+
 ## 1.6.0
 
 - **日本語:** アプリ `APP_VERSION` は `1.6.0`、対応する `FORMAT_VERSION` は `1.2` です。解散状態が判明したグループを表示しません。表示だけの変更です。

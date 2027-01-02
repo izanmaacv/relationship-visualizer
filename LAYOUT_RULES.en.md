@@ -17,7 +17,8 @@ Steps 1, 3, and 4 are shared by all modes. Only step 2 differs. Existing librari
 
 - The same data, time, mode, and settings always produce the same layout, regardless of which time point was visited first.
 - Network mode starts from reference positions computed from the whole dataset and adjusts only visible people. Faction mode uses stable group reference positions.
-- Changing a type or group visibility does not rearrange people. Changes to time, mode, spoiler setting, or N-hop center/range do.
+- Changing a type or group-tag visibility does not rearrange people. Changes to time, mode, spoiler setting, or N-hop center/range do.
+- The main-character filter recomputes positions, generations, group region sizes/counts, and derived relations from reduced data. It removes groups without a main member unless they contain a descendant group with a main member.
 - Time and spoiler setting carry over when changing modes.
 - The UI remains interactive during layout calculation.
 
@@ -123,7 +124,7 @@ Keep the authored relation direction: the author is `source`, and the other pers
 
 - Turning a tag off hides people who belong only to that group and their edges. People also belonging to an enabled group stay visible.
 - A parent group's tag also toggles its child groups.
-- Filtering changes visibility only; it does not move the remaining people.
+- Group-tag filtering changes visibility only; it does not move the remaining people.
 - Group tags are not used in the family tree because hiding an intermediate person would break bloodline tracing.
 
 ## 3. Family tree
